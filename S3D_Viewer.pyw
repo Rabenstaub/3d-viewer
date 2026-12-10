@@ -1077,6 +1077,11 @@ class GrooveDialog(QtWidgets.QDialog):
             return sb
         self.step = dsb("step", 0.25, 0.01, 10.0, 4)
         form.addRow("Schrittlänge auf der Bahn (mm)", self.step)
+        self.tool = dsb("tool", 0.0, 0.0, 100.0, 3)
+        self.tool.setSpecialValueText("= Nutbreite (eine Bahn in der Mitte)")
+        self.tool.setToolTip("Schmalerer Fräser: erst die Nutmitte, dann Runden um die Nut (auch um die Enden), "
+                             "bis die volle Breite ausgeräumt ist. Abstand der Runden höchstens 90 % des Fräser-Ø.")
+        form.addRow("Fräser-Ø", self.tool)
         self.rdia = dsb("rdia", 0.0, 0.0, 5000.0, 3)
         self.rdia.setSpecialValueText("Mantel-Ø (wie CAM üblich)")
         form.addRow("Schrittlänge gemessen am Ø", self.rdia)
@@ -1125,7 +1130,7 @@ class GrooveDialog(QtWidgets.QDialog):
 
     def compute(self):
         st = self.win.settings
-        for k, sb in (("step", self.step), ("rdia", self.rdia), ("F", self.F)):
+        for k, sb in (("step", self.step), ("rdia", self.rdia), ("F", self.F), ("tool", self.tool)):
             st.setValue(f"groove_{k}", sb.value())
         st.setValue("groove_S", self.S.value())
         try:
@@ -1134,16 +1139,30 @@ class GrooveDialog(QtWidgets.QDialog):
         except ValueError as ex:
             self.summary.setText(f"<span style='color:#b00020'>{ex}</span>")
             return None
+        center = cl
+        cl = core.groove_orient(self.win.model, self.win.wcs, cl, reverse=self.rev.isChecked())
+        D = self.tool.value()
+        cl = core.groove_passes(cl, D if D > 0 else None)
         txt, inf = core.groove_eia(self.win.model, self.win.wcs, cl, F=self.F.value(), S=self.S.value(),
                                    decimals=self.dec.value(), w_neg=self.wneg.isChecked(), reverse=self.rev.isChecked(),
                                    h_sign=-1.0 if self.hneg.isChecked() else 1.0, f_comp=self.fcomp.isChecked(),
-                                   name=f"O{self.prog.text().strip()} NUT", absolute=self.absz.isChecked())
+                                   name=f"O{self.prog.text().strip()} NUT", absolute=self.absz.isChecked(),
+                                   keep_order=True)
         self.head.setText(
             f"<b>Nut:</b> Breite {fmt(cl['width'])} · Grund X Ø{fmt(2 * cl['r_floor'])} · Mantel Ø{fmt(2 * cl['r_top'])}"
             f" · Bahnlänge {fmt(cl['length'])}<br><span style='color:#6b7890'>Mittellinie aus dem Nutgrund, quer zur Nut "
             "zwischen beiden Rändern gemessen. Schritte gleich lang, wie bei CAM-erzeugten Wendelnut-Programmen.</span>")
+        tool_txt = ""
+        if D > 0 and D > cl["width"] + 0.005:
+            tool_txt = (f"<br><span style='color:#b00020'><b>Achtung:</b> Fräser Ø{fmt(D)} ist breiter als die Nut "
+                        f"({fmt(cl['width'])}) – die Nut würde zu breit.</span>")
+        elif cl.get("passes", 1) > 1:
+            tool_txt = (f"<br>Fräser Ø{fmt(D)}: Nutmitte + {cl['passes'] - 1} "
+                        f"{'Runde' if cl['passes'] == 2 else 'Runden'} um die Nut (Abstand "
+                        f"{', '.join(fmt(o) for o in cl['offsets'][1:])} mm zur Mitte)")
         self.summary.setText(
-            f"<b>{inf['blocks']} Sätze · Summe W {fmt(inf['W'])} · H {fmt(inf['H'])}° · Schritt {fmt(cl['step'], 5)} mm</b><br>"
+            f"<b>{inf['blocks']} Sätze · Summe W {fmt(inf['W'])} · H {fmt(inf['H'])}° · Schritt {fmt(cl['step'], 5)} mm</b>"
+            + tool_txt + "<br>"
             f"Start: Z {fmt(-inf['z0'] if self.wneg.isChecked() else inf['z0'])} · C {fmt(round(inf['c0'], 3) % 360, 3)}° · "
             f"X Ø{fmt(2 * cl['r_floor'])} (Nutgrund)<br>"
             f"Weg {fmt(inf['length'])} mm · ca. {fmt(inf['minutes'], 1)} min bei F{self.F.value():g}")

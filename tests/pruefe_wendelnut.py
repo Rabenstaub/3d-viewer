@@ -29,5 +29,13 @@ if not txt.rstrip().endswith("M99") or "\r\n" not in txt:
 print(f"Sätze {len(saetze)}  Summe W {sw:.6f}  H {sh:.6f}")
 print(f"Punkte {len(cl['a'])}  Breite {cl['width']:.3f}  Z {cl['a'][0]:.3f}..{cl['a'][-1]:.3f}  "
       f"C {cl['c'][0]:.2f}..{cl['c'][-1]:.2f}")
+# schmalerer Fräser: Mitte + Runden, Nut komplett ausgeräumt
+for D in (3.0, 2.0):
+    g = c.groove_passes(c.groove_orient(m, wcs, cl), D)
+    st = c.GrooveStock(m, g)
+    st.cut_to(len(st.poses) - 1)
+    print(f"Fräser D{D:g}: {g['passes']} Bahnen, ausgeräumt {st.progress_text():.2f} %")
+    if st.progress_text() < 99.9 or g["passes"] < 2:
+        fehler.append(f"Fräser D{D:g}: nur {st.progress_text():.1f} %")
 print("Abweichungen:", len(fehler), *fehler)
 sys.exit(1 if fehler else 0)

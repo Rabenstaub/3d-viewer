@@ -3378,7 +3378,7 @@ def groove_centerline(model, faces, step=0.25, r_step=None):
 
 
 def groove_eia(model, wcs, cl, F=100.0, S=1500, decimals=6, w_neg=True, reverse=False, h_sign=1.0,
-               f_comp=False, name="NUT", absolute=False):
+               f_comp=False, name="NUT", absolute=False, keep_order=False):
     """Nut-Mittellinie als DIN-ISO-Unterprogramm wie bei Mazak-Wendelnuten: G01 mit W (Z) und H (C) inkrementell
     (Summen gehen genau auf), wahlweise absolut Z/C."""
     mo, md = main_axis(model)
@@ -3391,14 +3391,23 @@ def groove_eia(model, wcs, cl, F=100.0, S=1500, decimals=6, w_neg=True, reverse=
     vec = np.outer(np.cos(th), u0) + np.outer(np.sin(th), v0)
     cw = np.degrees(np.unwrap(np.arctan2(vec @ e2, vec @ e1)))
     Z = np.array([float(wcs.to_wcs(mo + x * md)[2]) for x in a])
-    if (Z[-1] < Z[0]) != reverse:
+    if not keep_order and (Z[-1] < Z[0]) != reverse:
         Z, cw = Z[::-1], cw[::-1]
     zf = -1.0 if w_neg else 1.0
     q = 10.0 ** decimals
-    lines = [f"({name} - NUTMITTE, G01 {'ABSOLUT Z/C' if absolute else 'INKREMENTELL W/H'}, NUR BAHN)",
+    ca = np.asarray(cl.get("center_a", cl["a"]), float)
+    cc = np.asarray(cl.get("center_c", cl["c"]), float)
+    Zc = [float(wcs.to_wcs(mo + x * md)[2]) for x in (ca[0], ca[-1])]
+    passes = int(cl.get("passes", 1))
+    D = float(cl.get("tool_d", cl["width"]))
+    lines = [f"({name} - {'NUTMITTE' if passes == 1 else 'NUT AUSRAEUMEN'}, G01 "
+             f"{'ABSOLUT Z/C' if absolute else 'INKREMENTELL W/H'}, NUR BAHN)",
              f"(STARTPUNKT: X{2 * cl['r_floor']:.3f} (NUTGRUND) Z{Z[0] * zf:.3f} C{round(cw[0] * h_sign, 3) % 360:.3f})",
-             f"(NUTBREITE {cl['width']:.3f} - LAENGE Z {abs(Z[-1] - Z[0]):.3f} - DREHUNG C {(cw[-1] - cw[0]) * h_sign:.3f})",
-             f"S{int(S)}", f"F{F:g}", "G01"]
+             f"(NUTBREITE {cl['width']:.3f} - LAENGE Z {abs(Zc[1] - Zc[0]):.3f} - DREHUNG C {(cc[-1] - cc[0]) * h_sign:.3f})"]
+    if passes > 1:
+        lines.append(f"(FRAESER D{D:.3f} - MITTE + {passes - 1} RUNDE(N) BIS NUTBREITE)")
+        lines.append(f"(ENDPUNKT: Z{Z[-1] * zf:.3f} C{round(cw[-1] * h_sign, 3) % 360:.3f})")
+    lines += [f"S{int(S)}", f"F{F:g}", "G01"]
     acc = np.zeros(2)
     lastF = F
     L_real = 0.0
@@ -3426,6 +3435,62 @@ def groove_eia(model, wcs, cl, F=100.0, S=1500, decimals=6, w_neg=True, reverse=
     info = dict(blocks=len(Z) - 1, W=float((Z[-1] - Z[0]) * zf), H=float((cw[-1] - cw[0]) * h_sign), length=L_real,
                 minutes=L_real / F if F > 0 else 0.0, z0=float(Z[0]), c0=float(cw[0] * h_sign))
     return "\r\n".join(lines) + "\r\n", info
+
+
+def groove_orient(model, wcs, cl, reverse=False):
+    """Mittellinie so drehen, dass sie am kleineren Z (Nullpunkt-KS) beginnt – oder umgekehrt (reverse)."""
+    mo, md = main_axis(model)
+    z0 = float(wcs.to_wcs(mo + cl["a"][0] * md)[2])
+    z1 = float(wcs.to_wcs(mo + cl["a"][-1] * md)[2])
+    if (z1 < z0) != reverse:
+        cl = dict(cl)
+        cl["a"], cl["c"] = np.asarray(cl["a"])[::-1].copy(), np.asarray(cl["c"])[::-1].copy()
+    return cl
+
+
+def groove_passes(cl, tool_d=None, overlap=0.9):
+    """Bahn für einen Fräser, der schmaler ist als die Nut: erst die Nutmitte, dann Runden im Abstand ≤ overlap·D
+    um die Mittellinie (mit Halbkreis um beide Nutenden), bis die volle Breite erreicht ist.
+    Ergebnis wie groove_centerline (a, c in Grad, gleich lange Schritte), dazu tool_d, passes, center_a/center_c."""
+    w = float(cl["width"])
+    D = float(tool_d) if tool_d else w
+    out = dict(cl)
+    out.update(center_a=np.asarray(cl["a"], float), center_c=np.asarray(cl["c"], float), tool_d=D, passes=1,
+               offsets=[0.0])
+    o_max = 0.5 * (w - D)
+    if o_max <= 1e-3:
+        return out
+    rf, rs = float(cl["r_floor"]), float(cl.get("r_step", cl["r_floor"]))
+    a = np.asarray(cl["a"], float)
+    sd = rf * np.radians(np.asarray(cl["c"], float))          # abgewickelt am Nutgrund
+    P = np.column_stack([a, sd])
+    T = np.gradient(P, axis=0)
+    T /= np.linalg.norm(T, axis=1)[:, None]
+    N = np.column_stack([-T[:, 1], T[:, 0]])
+    m = max(1, int(math.ceil(o_max / (overlap * D) - 1e-9)))
+    offs = [o_max * j / m for j in range(1, m + 1)]
+    path = [q for q in P]
+    S0, E0, t0, t1, n0, n1 = P[0], P[-1], T[0], T[-1], N[0], N[-1]
+    phi = np.linspace(0, np.pi, 25)[1:-1]
+    for o in offs:
+        path.append(E0 + o * n1)                              # seitlich an der Endstelle auf die nächste Runde
+        path += list((P + o * N)[::-1])                       # rechte Seite zurück
+        path += [S0 + o * (math.cos(f) * n0 - math.sin(f) * t0) for f in phi]   # Halbkreis um den Anfang
+        path += list(P - o * N)                               # linke Seite vor
+        path += [E0 + o * (-math.cos(f) * n1 + math.sin(f) * t1) for f in phi]  # Halbkreis um das Ende
+        path.append(E0 + o * n1)
+    Q = np.array(path)
+    th = Q[:, 1] / rf
+    # gleich lange Schritte, gemessen wie bei der Mittellinie (am Ø r_step)
+    seg = np.hypot(np.diff(Q[:, 0]), rs * np.diff(th))
+    keep = np.r_[True, seg > 1e-9]
+    Q, th = Q[keep], th[keep]
+    cum = np.r_[0.0, np.cumsum(np.hypot(np.diff(Q[:, 0]), rs * np.diff(th)))]
+    n = max(1, int(round(cum[-1] / float(cl["step"]))))
+    t = np.linspace(0, cum[-1], n + 1)
+    out.update(a=np.interp(t, cum, Q[:, 0]), c=np.degrees(np.interp(t, cum, th)), passes=1 + m,
+               offsets=[0.0] + offs, length=float(cum[-1]), step=float(cum[-1] / n))
+    return out
 
 
 def groove_path_3d(model, cl, radius=None):
@@ -3574,22 +3639,25 @@ class GrooveStock(_StockBase):
         v0 = np.cross(md, u0)
         self.mo, self.md, self.u0, self.v0 = mo, md, u0, v0
         rf, rt, w = cl["r_floor"], cl["r_top"], cl["width"]
-        self.rf, self.rtop, self.Rt = rf, rt, 0.5 * w
+        self.rf, self.rtop, self.Rt = rf, rt, 0.5 * float(cl.get("tool_d", w))
+        self.Rg = 0.5 * w                                       # Nut-Halbbreite (Material-Bereich)
         a, c = np.asarray(cl["a"], float), np.radians(np.asarray(cl["c"], float))
-        marg = self.Rt + 2 * da
-        A = np.arange(a.min() - marg, a.max() + marg + da, da)
+        ca = np.asarray(cl.get("center_a", cl["a"]), float)
+        cc = np.radians(np.asarray(cl.get("center_c", cl["c"]), float))
+        marg = self.Rg + 2 * da
+        A = np.arange(ca.min() - marg, ca.max() + marg + da, da)
         dth = da / rf
-        T = np.arange(c.min() - marg / rf, c.max() + marg / rf + dth, dth)
+        T = np.arange(cc.min() - marg / rf, cc.max() + marg / rf + dth, dth)
         self.A, self.T = A, T
         AA, TT = np.meshgrid(A, T, indexing="ij")
         self.AA, self.SS = AA, TT * rf
-        cs = np.column_stack([a, c * rf])
+        cs = np.column_stack([ca, cc * rf])                     # Nut = alles bis Halbbreite um die Mittellinie
         flat = np.column_stack([AA.ravel(), self.SS.ravel()])
         dmin = np.full(len(flat), np.inf)
         for k in range(0, len(flat), 20000):
             q = flat[k:k + 20000]
             dmin[k:k + 20000] = np.sqrt(((q[:, None, :] - cs[None, :, :]) ** 2).sum(-1)).min(1)
-        self.mask = (dmin <= self.Rt + 1e-6).reshape(AA.shape)
+        self.mask = (dmin <= self.Rg + 1e-6).reshape(AA.shape)
         self.cos, self.sin = np.cos(TT), np.sin(TT)
         P3 = np.array([mo + x * md + rf * (math.cos(t) * u0 + math.sin(t) * v0) for x, t in zip(a, c)])
         dense, self.block = _dense_poses(np.hstack([P3, a[:, None], c[:, None]]), max(0.3 * self.Rt, 0.1))

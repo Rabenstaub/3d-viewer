@@ -24,6 +24,7 @@ Neu in 3.5.0
   Seitenfenster lassen sich beliebig klein ziehen (auch unten angedockt) – der Inhalt wird dann gescrollt.
   Knopf „Punkte“ (Taste U): rote Punkte und Kreismittelpunkte ein/aus, unabhängig von den Annotationen.
   Blaue Kreismittelpunkte (Nutbögen, Bohrungen) anklickbar – Abstand zur Stirn oder von Mitte zu Mitte messen.
+  Wendelnut: Fräser-Ø einstellbar – schmalerer Fräser räumt Mitte + Runden um die Nut aus (Programm und Simulation).
 
 Neu in 3.4.0
 ------------

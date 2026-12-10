@@ -25,6 +25,7 @@ Neu in 3.5.0
   Knopf „Punkte“ (Taste U): rote Punkte und Kreismittelpunkte ein/aus, unabhängig von den Annotationen.
   Blaue Kreismittelpunkte (Nutbögen, Bohrungen) anklickbar – Abstand zur Stirn oder von Mitte zu Mitte messen.
   Wendelnut: Fräser-Ø einstellbar – schmalerer Fräser räumt Mitte + Runden um die Nut aus (Programm und Simulation).
+  Wendelnut: radial in X an- und abfahren (Eintauch-F, am Ende G00 U+ heraus), auch in der Simulation.
 
 Neu in 3.4.0
 ------------

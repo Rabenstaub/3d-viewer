@@ -3378,7 +3378,8 @@ def groove_centerline(model, faces, step=0.25, r_step=None):
 
 
 def groove_eia(model, wcs, cl, F=100.0, S=1500, decimals=6, w_neg=True, reverse=False, h_sign=1.0,
-               f_comp=False, name="NUT", absolute=False, keep_order=False):
+               f_comp=False, name="NUT", absolute=False, keep_order=False, approach=False, safety=2.0,
+               F_plunge=None):
     """Nut-Mittellinie als DIN-ISO-Unterprogramm wie bei Mazak-Wendelnuten: G01 mit W (Z) und H (C) inkrementell
     (Summen gehen genau auf), wahlweise absolut Z/C."""
     mo, md = main_axis(model)
@@ -3401,13 +3402,22 @@ def groove_eia(model, wcs, cl, F=100.0, S=1500, decimals=6, w_neg=True, reverse=
     passes = int(cl.get("passes", 1))
     D = float(cl.get("tool_d", cl["width"]))
     lines = [f"({name} - {'NUTMITTE' if passes == 1 else 'NUT AUSRAEUMEN'}, G01 "
-             f"{'ABSOLUT Z/C' if absolute else 'INKREMENTELL W/H'}, NUR BAHN)",
+             f"{'ABSOLUT Z/C' if absolute else 'INKREMENTELL W/H'}, {'MIT AN-/ABFAHREN IN X' if approach else 'NUR BAHN'})",
              f"(STARTPUNKT: X{2 * cl['r_floor']:.3f} (NUTGRUND) Z{Z[0] * zf:.3f} C{round(cw[0] * h_sign, 3) % 360:.3f})",
              f"(NUTBREITE {cl['width']:.3f} - LAENGE Z {abs(Zc[1] - Zc[0]):.3f} - DREHUNG C {(cc[-1] - cc[0]) * h_sign:.3f})"]
     if passes > 1:
         lines.append(f"(FRAESER D{D:.3f} - MITTE + {passes - 1} RUNDE(N) BIS NUTBREITE)")
         lines.append(f"(ENDPUNKT: Z{Z[-1] * zf:.3f} C{round(cw[-1] * h_sign, 3) % 360:.3f})")
-    lines += [f"S{int(S)}", f"F{F:g}", "G01"]
+    du = 2.0 * (float(cl.get("r_top", cl["r_floor"])) - float(cl["r_floor"]) + safety)   # X-Weg im Durchmesser
+    if approach:
+        x_safe = 2 * float(cl["r_floor"]) + du
+        lines[1] = (f"(STARTPUNKT: X{x_safe:.3f} (SICHERHEIT UEBER MANTEL) Z{Z[0] * zf:.3f} "
+                    f"C{round(cw[0] * h_sign, 3) % 360:.3f} - NUTGRUND X{2 * cl['r_floor']:.3f})")
+        lines.append(f"(EINTAUCHEN RADIAL U-{du:.3f}, AM ENDE G00 U{du:.3f} HERAUS)")
+        Fp = F_plunge if F_plunge else 0.3 * F
+        lines += [f"S{int(S)}", f"G01 U-{du:.{min(decimals, 4)}f} F{Fp:g}", f"F{F:g}"]
+    else:
+        lines += [f"S{int(S)}", f"F{F:g}", "G01"]
     acc = np.zeros(2)
     lastF = F
     L_real = 0.0
@@ -3431,9 +3441,12 @@ def groove_eia(model, wcs, cl, F=100.0, S=1500, decimals=6, w_neg=True, reverse=
                 parts.append(f"F{fb:.1f}")
                 lastF = fb
         lines.append(" ".join(parts))
+    if approach:
+        lines.append(f"G00 U{du:.{min(decimals, 4)}f}")
     lines.append("M99")
     info = dict(blocks=len(Z) - 1, W=float((Z[-1] - Z[0]) * zf), H=float((cw[-1] - cw[0]) * h_sign), length=L_real,
-                minutes=L_real / F if F > 0 else 0.0, z0=float(Z[0]), c0=float(cw[0] * h_sign))
+                minutes=L_real / F if F > 0 else 0.0, z0=float(Z[0]), c0=float(cw[0] * h_sign),
+                x_safe=(2 * float(cl["r_floor"]) + du) if approach else None, du=du if approach else 0.0)
     return "\r\n".join(lines) + "\r\n", info
 
 
@@ -3633,7 +3646,7 @@ class RingStock(_StockBase):
 class GrooveStock(_StockBase):
     """Nut am Mantel: Restmaterial als Höhenfeld über (Z, C) im Nutbereich, Fräser radial auf Nutgrund."""
 
-    def __init__(self, model, cl, da=0.2):
+    def __init__(self, model, cl, da=0.2, approach=False, safety=2.0):
         mo, md = main_axis(model)
         u0 = any_perp(md)
         v0 = np.cross(md, u0)
@@ -3659,8 +3672,12 @@ class GrooveStock(_StockBase):
             dmin[k:k + 20000] = np.sqrt(((q[:, None, :] - cs[None, :, :]) ** 2).sum(-1)).min(1)
         self.mask = (dmin <= self.Rg + 1e-6).reshape(AA.shape)
         self.cos, self.sin = np.cos(TT), np.sin(TT)
-        P3 = np.array([mo + x * md + rf * (math.cos(t) * u0 + math.sin(t) * v0) for x, t in zip(a, c)])
-        dense, self.block = _dense_poses(np.hstack([P3, a[:, None], c[:, None]]), max(0.3 * self.Rt, 0.1))
+        r = np.full(len(a), rf)
+        if approach:                                            # radial an- und abfahren (Sicherheit über Mantel)
+            r_s = rt + safety
+            a, c, r = np.r_[a[0], a, a[-1]], np.r_[c[0], c, c[-1]], np.r_[r_s, r, r_s]
+        P3 = np.array([mo + x * md + rr * (math.cos(t) * u0 + math.sin(t) * v0) for x, t, rr in zip(a, c, r)])
+        dense, self.block = _dense_poses(np.hstack([P3, a[:, None], c[:, None], r[:, None]]), max(0.3 * self.Rt, 0.1))
         self.poses = dense
         self.tips = dense[:, :3]
         th = dense[:, 4]
@@ -3672,6 +3689,8 @@ class GrooveStock(_StockBase):
 
     def _cut(self, j):
         a, th = self.poses[j, 3], self.poses[j, 4]
+        if self.poses.shape[1] > 5 and self.poses[j, 5] >= self.rtop - 1e-6:
+            return False                                        # über dem Mantel – kein Material
         cols = np.nonzero(np.abs(self.A - a) <= self.Rt + 1e-9)[0]
         if not len(cols):
             return False

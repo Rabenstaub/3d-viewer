@@ -1098,6 +1098,13 @@ class GrooveDialog(QtWidgets.QDialog):
         self.wneg = QtWidgets.QCheckBox("Z ins Material = W negativ (Z0 an der Stirn, wie bei Mazak)")
         self.wneg.setChecked(True)
         form.addRow("", self.wneg)
+        self.appr = QtWidgets.QCheckBox("Radial in X an- und abfahren (Eintauchen mit reduziertem F, am Ende G00 X+ heraus)")
+        self.appr.setChecked(st.value("groove_appr", "true") in (True, "true"))
+        form.addRow("", self.appr)
+        self.safe = dsb("safe", 2.0, 0.0, 50.0, 2)
+        form.addRow("Sicherheitsabstand über Mantel (mm)", self.safe)
+        self.Fp = dsb("Fp", 30.0, 1.0, 20000.0, 1)
+        form.addRow("Eintauch-Vorschub F", self.Fp)
         self.rev = QtWidgets.QCheckBox("Nut vom anderen Ende her fräsen")
         form.addRow("", self.rev)
         self.hneg = QtWidgets.QCheckBox("C-Drehsinn umkehren (H mit anderem Vorzeichen)")
@@ -1130,7 +1137,9 @@ class GrooveDialog(QtWidgets.QDialog):
 
     def compute(self):
         st = self.win.settings
-        for k, sb in (("step", self.step), ("rdia", self.rdia), ("F", self.F), ("tool", self.tool)):
+        st.setValue("groove_appr", self.appr.isChecked())
+        for k, sb in (("step", self.step), ("rdia", self.rdia), ("F", self.F), ("tool", self.tool), ("safe", self.safe),
+                      ("Fp", self.Fp)):
             st.setValue(f"groove_{k}", sb.value())
         st.setValue("groove_S", self.S.value())
         try:
@@ -1147,7 +1156,8 @@ class GrooveDialog(QtWidgets.QDialog):
                                    decimals=self.dec.value(), w_neg=self.wneg.isChecked(), reverse=self.rev.isChecked(),
                                    h_sign=-1.0 if self.hneg.isChecked() else 1.0, f_comp=self.fcomp.isChecked(),
                                    name=f"O{self.prog.text().strip()} NUT", absolute=self.absz.isChecked(),
-                                   keep_order=True)
+                                   keep_order=True, approach=self.appr.isChecked(), safety=self.safe.value(),
+                                   F_plunge=self.Fp.value())
         self.head.setText(
             f"<b>Nut:</b> Breite {fmt(cl['width'])} · Grund X Ø{fmt(2 * cl['r_floor'])} · Mantel Ø{fmt(2 * cl['r_top'])}"
             f" · Bahnlänge {fmt(cl['length'])}<br><span style='color:#6b7890'>Mittellinie aus dem Nutgrund, quer zur Nut "
@@ -1164,8 +1174,10 @@ class GrooveDialog(QtWidgets.QDialog):
             f"<b>{inf['blocks']} Sätze · Summe W {fmt(inf['W'])} · H {fmt(inf['H'])}° · Schritt {fmt(cl['step'], 5)} mm</b>"
             + tool_txt + "<br>"
             f"Start: Z {fmt(-inf['z0'] if self.wneg.isChecked() else inf['z0'])} · C {fmt(round(inf['c0'], 3) % 360, 3)}° · "
-            f"X Ø{fmt(2 * cl['r_floor'])} (Nutgrund)<br>"
-            f"Weg {fmt(inf['length'])} mm · ca. {fmt(inf['minutes'], 1)} min bei F{self.F.value():g}")
+            + (f"X Ø{fmt(inf['x_safe'])} (über dem Mantel) → radial auf X Ø{fmt(2 * cl['r_floor'])} (Nutgrund), "
+               f"am Ende G00 U{fmt(inf['du'])} heraus<br>" if inf.get("x_safe") else
+               f"X Ø{fmt(2 * cl['r_floor'])} (Nutgrund) – Programm endet auf Nutgrund-Tiefe!<br>")
+            + f"Weg {fmt(inf['length'])} mm · ca. {fmt(inf['minutes'], 1)} min bei F{self.F.value():g}")
         self.cl, self.txt = cl, txt
         return cl
 
@@ -1211,7 +1223,8 @@ class GrooveDialog(QtWidgets.QDialog):
         if cl is None:
             return
         self.clear_preview()
-        self.win.open_sim(core.GrooveStock(self.win.model, cl), "Nut am Mantel")
+        self.win.open_sim(core.GrooveStock(self.win.model, cl, approach=self.appr.isChecked(),
+                                           safety=self.safe.value()), "Nut am Mantel")
 
     def save_csv(self):
         cl = self.compute()

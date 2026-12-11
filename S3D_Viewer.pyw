@@ -1253,14 +1253,16 @@ class ChamferDialog(QtWidgets.QDialog):
     def __init__(self, win, wall_face):
         super().__init__(win)
         self.win, self.wall = win, wall_face
-        self.setWindowTitle("Fase an runder Tasche → DIN-ISO-Unterprogramm")
+        self.setWindowTitle("Fase an Tasche / Nut → DIN-ISO-Unterprogramm")
         self.setModal(False)
         self.resize(600, 720)
         self.setup = core.pocket_chamfer_setup(win.model, wall_face)
         lay = QtWidgets.QVBoxLayout(self)
         su = self.setup
         head = QtWidgets.QLabel(
-            f"<b>Runde Tasche Ø{fmt(2 * su['R'])}</b> · Oberkante X Ø{fmt(2 * su['h_min'])} … Ø{fmt(2 * su['h_max'])} "
+            (f"<b>Runde Tasche Ø{fmt(2 * su['Rk'])}</b>" if su.get("kind") == "kreis" else
+             f"<b>Tasche/Nut {fmt(su['size_uv'][0])} × {fmt(su['size_uv'][1])}</b> (Kontur rundherum, engster Bogen "
+             f"R{fmt(su['rmin'])})") + f" · Oberkante X Ø{fmt(2 * su['h_min'])} … Ø{fmt(2 * su['h_max'])} "
             f"(geschwungen) · Grund X Ø{fmt(2 * su['floor'])}")
         head.setWordWrap(True)
         lay.addWidget(head)
@@ -1379,7 +1381,9 @@ class ChamferDialog(QtWidgets.QDialog):
             lines.append(f"Y = 0 · C {fmt(inf['c_range'][0], 2)}° … {fmt(inf['c_range'][1], 2)}° · X Ø{fmt(inf['x_range'][0])} … "
                          f"Ø{fmt(inf['x_range'][1])} · Fräser kippt bis {fmt(path['tilt'], 1)}° gegen die Taschenwand")
         else:
-            lines.append(f"C {fmt(inf['C'], 3)}° fest · Kreis R{fmt(path['e'])} um die Taschenmitte in Y/Z · "
+            lines.append(f"C {fmt(inf['C'], 3)}° fest · " +
+                         (f"Kreis R{fmt(path['e'])} um die Taschenmitte" if self.setup.get("kind") == "kreis" else
+                          f"Kontur {fmt(path['d_in'])} mm innerhalb der Wand") + " in Y/Z · "
                          f"X Ø{fmt(inf['x_range'][0])} … Ø{fmt(inf['x_range'][1])} (Fräserstirn)")
         try:
             _, top_w = core.pocket_chamfer_band(self.setup, path)
@@ -1399,7 +1403,7 @@ class ChamferDialog(QtWidgets.QDialog):
                          f"rote Punkte im Bild. „Größten Fräser suchen“ zeigt, was passt.</span>")
         elif np.isfinite(col["clearance"]):
             lines.append(f"<span style='color:#1f7a3a'><b>Keine Kollision</b> – kleinste Luft zu anderen Flächen "
-                         f"{fmt(col['clearance'], 2)} mm.</span>")
+                         + (f"{fmt(col['clearance'], 2)} mm.</span>" if col["clearance"] < 2.0 else "über 2 mm.</span>"))
         if self.max_d is not None:
             lines.append(f"Größter Fräser, der passt: <b>Ø{fmt(self.max_d)}</b>" if self.max_d else
                          "Kein Fräser ab Ø1 passt ohne Kollision.")
@@ -1450,7 +1454,7 @@ class ChamferDialog(QtWidgets.QDialog):
         if self.path is None and self.compute() is None:
             return
         st = core.ChamferStock(self.setup, self.path, safety=self.safe.value())
-        self.win.open_sim(st, "Fase an runder Tasche")
+        self.win.open_sim(st, "Fase an Tasche / Nut")
 
     def save(self):
         if self.compute() is None:
@@ -5695,20 +5699,17 @@ class MainWindow(QtWidgets.QMainWindow):
                 faces.add(e.ref)
             elif e.kind == "edge":
                 faces |= set(ef.get(e.ref, set()))
-        cand = []
-        for fi in faces:
-            s = self.model.faces[fi].surf
-            if isinstance(s, core.RevSurf) and s.kind == "CYLINDER" and abs(core.unit(s.d) @ md) < 0.2:
-                cand.append(fi)
+        _, group = core.pocket_rim_edges(self.model, sorted(faces))
+        cand = sorted(group)
         if not cand:
-            QtWidgets.QMessageBox.information(self, APP_NAME, "Bitte zuerst die Wand oder die Oberkante einer runden "
-                                              "Tasche bzw. Bohrung auf dem Mantel anklicken.")
+            QtWidgets.QMessageBox.information(self, APP_NAME, "Bitte zuerst eine Wand, den Grund oder die Oberkante einer "
+                                              "Tasche, Nut oder Bohrung auf dem Mantel anklicken.")
             return
         old = getattr(self, "_chamf_dlg", None)
         if old is not None:
             old.close()
         try:
-            self._chamf_dlg = ChamferDialog(self, cand[0])
+            self._chamf_dlg = ChamferDialog(self, cand)
         except ValueError as ex:
             QtWidgets.QMessageBox.information(self, APP_NAME, str(ex))
             return
@@ -6593,7 +6594,7 @@ class MainWindow(QtWidgets.QMainWindow):
         b.setToolTip("Grund oder Wand einer Nut/Tasche anklicken – dann werden alle Kanten oben am Mantel auf einmal gewählt.")
         b.clicked.connect(self.select_rim)
         l5.addWidget(b)
-        b = QtWidgets.QPushButton("Fase an runder Tasche (Kegelfräser) → DIN-ISO-Unterprogramm …")
+        b = QtWidgets.QPushButton("Fase an Tasche / Nut (Kegelfräser) → DIN-ISO-Unterprogramm …")
         b.setToolTip("Taschenwand oder Oberkante einer runden Tasche/Bohrung auf dem Mantel anklicken. Gleichmäßige Fase "
                      "trotz geschwungener Kante: Bahn in X/Y/Z (C fest) oder X/Z/C (Y = 0), mit Kollisionsprüfung.")
         b.clicked.connect(self.open_chamfer)

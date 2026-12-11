@@ -4457,50 +4457,181 @@ def plane_floor_face(model, feat):
 # Fase an einer runden Tasche / Bohrung auf dem Mantel (Kegelfräser, Bahn in X/Y/Z, C fest)
 # ---------------------------------------------------------------------------
 
-def pocket_chamfer_setup(model, wall_face):
-    """Runde Tasche/Bohrung quer zur Drehachse: Taschenachse n (nach außen), Rahmen u (≈ Drehachse) / v,
-    Radius R und die Höhe h(φ) der Oberkante rundherum (aus dem Netz der Wand)."""
-    f = model.faces[wall_face]
-    s = f.surf
-    if not isinstance(s, RevSurf) or s.kind != "CYLINDER":
-        raise ValueError("Bitte die zylindrische Wand der runden Tasche (oder ihre Oberkante) wählen.")
+def _sample_tris(tri, spacing):
+    """Dreiecke gleichmäßig abtasten (Punktwolke mit etwa `spacing` Abstand)."""
+    out = []
+    if not len(tri):
+        return np.zeros((0, 3))
+    L = np.max(np.linalg.norm(tri[:, [1, 2, 2]] - tri[:, [0, 0, 1]], axis=2), axis=1)
+    mm = np.maximum(1, np.ceil(L / spacing)).astype(int)
+    for m in np.unique(mm):
+        tm = tri[mm == m]
+        ii, jj = np.meshgrid(np.arange(m + 1), np.arange(m + 1), indexing="ij")
+        ok = ii + jj <= m
+        a_, b_ = ii[ok] / m, jj[ok] / m
+        Q = tm[:, None, 0, :] + a_[None, :, None] * (tm[:, None, 1, :] - tm[:, None, 0, :]) + \
+            b_[None, :, None] * (tm[:, None, 2, :] - tm[:, None, 0, :])
+        out.append(Q.reshape(-1, 3))
+    return np.vstack(out)
+
+
+def _contour_finish(setup, cu, cv, ch):
+    """Geschlossene Kontur (gleichmäßig nach Bogenlänge, gegen den Uhrzeigersinn in u/v) mit Normalen nach außen,
+    Krümmungsradius und Kennwerten in das Setup eintragen."""
+    Mn = len(cu)
+    seg = np.hypot(np.roll(cu, -1) - cu, np.roll(cv, -1) - cv)
+    L = float(seg.sum())
+    tu = np.roll(cu, -1) - np.roll(cu, 1)
+    tv = np.roll(cv, -1) - np.roll(cv, 1)
+    tl = np.hypot(tu, tv).clip(1e-12)
+    tu, tv = tu / tl, tv / tl
+    nu, nv = tv, -tu                                  # rechts der Laufrichtung = außen (gegen Uhrzeigersinn)
+    # Krümmungsradius über ±1 mm geglättet (nur Stellen, die sich um den Fräser herumbiegen)
+    ang = np.unwrap(np.arctan2(tv, tu))
+    ds = L / Mn
+    w = max(1, int(round(1.0 / ds)))
+    dth = (np.roll(np.r_[ang], -w) - np.roll(np.r_[ang], w))
+    dth = (dth + np.pi) % (2 * np.pi) - np.pi
+    kap = dth / (2 * w * ds)
+    rcurv = np.where(kap > 1e-6, 1.0 / np.maximum(kap, 1e-9), np.inf)
+    c0, n, u, v = setup["c0"], setup["n"], setup["u"], setup["v"]
+    setup.update(cu=cu, cv=cv, cnu=nu, cnv=nv, ch=ch, L=L, rmin=float(rcurv.min()),
+                 R=float(np.hypot(cu, cv).max()), h_min=float(ch.min()), h_max=float(ch.max()),
+                 Rm=float(np.sqrt(ch ** 2 + cv ** 2).max()),
+                 top_pts=c0[None, :] + cu[:, None] * u[None, :] + cv[:, None] * v[None, :] + ch[:, None] * n[None, :])
+    return setup
+
+
+def _cont(setup, t):
+    """Kontur am Parameter t (0 … 2π = einmal herum, gleichmäßig nach Bogenlänge): Wandpunkt in der Ebene durch c0,
+    Normale nach außen (in der Ebene), Kantenhöhe."""
+    Mn = len(setup["cu"])
+    x = (np.asarray(t, float) % (2 * np.pi)) / (2 * np.pi) * Mn
+    i0 = np.floor(x).astype(int) % Mn
+    i1 = (i0 + 1) % Mn
+    f = x - np.floor(x)
+    lerp = lambda a: a[i0] * (1 - f) + a[i1] * f
+    cu, cv, nu, nv, ch = (lerp(setup[k]) for k in ("cu", "cv", "cnu", "cnv", "ch"))
+    nl = np.hypot(nu, nv).clip(1e-12)
+    nu, nv = nu / nl, nv / nl
+    c0, n, u, v = setup["c0"], setup["n"], setup["u"], setup["v"]
+    B = c0[None, :] + cu[:, None] * u[None, :] + cv[:, None] * v[None, :]
+    N = nu[:, None] * u[None, :] + nv[:, None] * v[None, :]
+    return B, N, ch
+
+
+def pocket_chamfer_setup(model, faces):
+    """Tasche/Nut/Bohrung von oben in den Mantel (quer zur Drehachse): Taschenachse n (nach außen), Rahmen
+    u (≈ Drehachse) / v, die Wandkontur rundherum (Kreis, Langloch, …) und die Höhe der Oberkante dort.
+    `faces`: eine oder mehrere gewählte Flächen der Tasche (Wand, Grund) – die übrigen werden dazugesucht."""
+    seeds = [faces] if isinstance(faces, (int, np.integer)) else list(faces)
     mo, md = main_axis(model)
-    n = unit(s.d)
+    _, group = pocket_rim_edges(model, seeds)
+    if not group:
+        raise ValueError("Bitte eine Wand, den Grund oder die Oberkante einer Tasche/Nut auf dem Mantel wählen.")
+    # Taschenachse: Achse einer zylindrischen Wand quer zur Drehachse, sonst Normale des Grundes
+    n = None
+    cyl = [i for i in group if isinstance(model.faces[i].surf, RevSurf) and model.faces[i].surf.kind == "CYLINDER"
+           and abs(unit(model.faces[i].surf.d) @ md) < 0.2]
+    if cyl:
+        n = unit(model.faces[cyl[0]].surf.d)
+    else:
+        pl = [i for i in group if isinstance(model.faces[i].surf, PlaneSurf) and abs(model.faces[i].surf.n @ md) < 0.2]
+        if pl:
+            n = unit(model.faces[max(pl, key=lambda i: len(model.faces[i].triangles))].surf.n)
+    if n is None:
+        raise ValueError("Die Richtung der Tasche ließ sich nicht bestimmen (keine runde Wand und kein ebener Grund).")
     if abs(n @ md) > 0.2:
         raise ValueError("Diese Tasche liegt nicht quer zur Drehachse (sie ist axial) – dafür ist die Fase hier nicht gedacht.")
-    # Fußpunkt der Taschenachse an der Drehachse (nächster Punkt der beiden Achsen)
-    w0 = s.o - mo
+    # Wände: Flächen, deren Netz überwiegend parallel zur Taschenachse steht
+    walls = []
+    for i in group:
+        tri = model.faces[i].triangles
+        if not len(tri):
+            continue
+        nt = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+        ar = np.linalg.norm(nt, axis=1)
+        ok = ar > 1e-12
+        if not ok.any():
+            continue
+        par = np.abs((nt[ok] / ar[ok, None]) @ n) < 0.3
+        if ar[ok][par].sum() > 0.8 * ar[ok].sum():
+            walls.append(i)
+    if not walls:
+        raise ValueError("Keine Taschenwand gefunden.")
+    Tw = np.vstack([model.faces[i].triangles.reshape(-1, 3) for i in walls])
+    pc = Tw.mean(0)
+    w0 = pc - mo
     b_ = n @ md
     den = 1 - b_ * b_
-    t_n = ((n @ w0) * -1 + b_ * (md @ w0)) / den if den > 1e-9 else -(n @ w0)
-    c0 = s.o + t_n * n
-    T = f.triangles.reshape(-1, 3)
-    if ((T - c0) @ n).mean() < 0:
+    t_n = (-(n @ w0) + b_ * (md @ w0)) / den if den > 1e-9 else -(n @ w0)
+    c0 = pc + t_n * n
+    if ((Tw - c0) @ n).mean() < 0:
         n = -n
     u = unit(md - (md @ n) * n)
     v = np.cross(n, u)
-    R = float(s.radius)
-    # Randkanten des Wandnetzes → oberer Rand
-    tri = f.triangles
-    key = np.round(tri.reshape(-1, 3), 5)
-    uniq, inv = np.unique(key, axis=0, return_inverse=True)
-    inv = inv.reshape(-1).reshape(-1, 3)
-    E = np.sort(np.concatenate([inv[:, [0, 1]], inv[:, [1, 2]], inv[:, [2, 0]]]), axis=1)
-    e_u, cnt = np.unique(E, axis=0, return_counts=True)
-    bnd = e_u[cnt == 1]
-    vid = np.unique(bnd.reshape(-1))
-    Pv = uniq[vid]
-    h = (Pv - c0) @ n
-    top = h > 0.5 * (h.max() + h.min())
-    Pt, ht = Pv[top], h[top]
-    q = Pt - c0
-    phi = np.arctan2(q @ v, q @ u)
-    o = np.argsort(phi)
-    phi, ht = phi[o], ht[o]
-    grid = np.radians(np.arange(0.0, 360.0, 1.0)) - np.pi
-    hg = np.interp(grid, np.r_[phi - 2 * np.pi, phi, phi + 2 * np.pi], np.r_[ht, ht, ht])
-    return dict(face=wall_face, c0=c0, n=n, u=u, v=v, R=R, phi=grid, h=hg, h_min=float(ht.min()),
-                h_max=float(ht.max()), floor=float(h.min()), top_pts=Pt, mo=mo, md=md)
+    Tall = np.vstack([model.faces[i].triangles.reshape(-1, 3) for i in group])
+    floor = float(((Tall - c0) @ n).min())
+    su = dict(face=walls[0], walls=set(walls), group=set(group), c0=c0, n=n, u=u, v=v, floor=floor, mo=mo, md=md)
+    Mn = 720
+    parts = []
+    for i in walls:
+        Wi = _sample_tris(model.faces[i].triangles, 0.15)
+        s_ = model.faces[i].surf
+        if isinstance(s_, RevSurf) and s_.kind == "CYLINDER" and abs(abs(unit(s_.d) @ n) - 1) < 1e-3:
+            dz = unit(s_.d)
+            qq = Wi - s_.o
+            rad_ = qq - np.outer(qq @ dz, dz)
+            rl = np.linalg.norm(rad_, axis=1).clip(1e-12)
+            Wi = Wi + rad_ * ((s_.radius - rl) / rl)[:, None]      # Netzsehnen auf den echten Zylinder legen
+        parts.append(Wi)
+    W = np.vstack(parts)
+    q = W - c0
+    a, b, hh = q @ u, q @ v, q @ n
+    single = len(walls) == 1 and walls[0] in cyl
+    if single:
+        # runde Tasche: exakter Kreis um die Zylinderachse
+        s_ = model.faces[walls[0]].surf
+        oc = s_.o - c0
+        ou, ov = oc @ u, oc @ v
+        R = float(s_.radius)
+        th = np.linspace(-np.pi, np.pi, Mn, endpoint=False)
+        cu, cv = ou + R * np.cos(th), ov + R * np.sin(th)
+        ang = np.arctan2(b - ov, a - ou)
+        su["kind"] = "kreis"
+        su["Rk"] = R
+    else:
+        a0, b0 = 0.5 * (a.min() + a.max()), 0.5 * (b.min() + b.max())
+        ang = np.arctan2(b - b0, a - a0)
+        rr = np.hypot(a - a0, b - b0)
+        o_ = np.argsort(ang)
+        cen = np.linspace(-np.pi, np.pi, 2880, endpoint=False)
+        rad = np.interp(cen, np.r_[ang[o_] - 2 * np.pi, ang[o_], ang[o_] + 2 * np.pi], np.r_[rr[o_], rr[o_], rr[o_]])
+        pu, pv = a0 + rad * np.cos(cen), b0 + rad * np.sin(cen)
+        # gleichmäßig nach Bogenlänge
+        segl = np.hypot(np.diff(np.r_[pu, pu[0]]), np.diff(np.r_[pv, pv[0]]))
+        sl = np.r_[0, np.cumsum(segl)]
+        st = np.linspace(0, sl[-1], Mn, endpoint=False)
+        cu = np.interp(st, sl, np.r_[pu, pu[0]])
+        cv = np.interp(st, sl, np.r_[pv, pv[0]])
+        ou, ov = a0, b0
+        su["kind"] = "kontur"
+    # Kantenhöhe: höchster Wandpunkt je Winkel
+    ca = np.arctan2(cv - ov, cu - ou)
+    nb = 720
+    bi = ((ang + np.pi) / (2 * np.pi) * nb).astype(int) % nb
+    hmax = np.full(nb, -np.inf)
+    np.maximum.at(hmax, bi, hh)
+    okb = np.isfinite(hmax)
+    cen = (np.arange(nb) + 0.5) / nb * 2 * np.pi - np.pi
+    ch = np.interp(ca, np.r_[cen[okb] - 2 * np.pi, cen[okb], cen[okb] + 2 * np.pi], np.r_[hmax[okb], hmax[okb], hmax[okb]])
+    _contour_finish(su, cu, cv, ch)
+    if all(i in cyl or isinstance(model.faces[i].surf, PlaneSurf) for i in walls) and any(i in cyl for i in walls):
+        su["rmin"] = float(min(model.faces[i].surf.radius for i in walls if i in cyl))
+    du = float(cu.max() - cu.min())
+    dv = float(cv.max() - cv.min())
+    su["size_uv"] = (du, dv)
+    return su
 
 
 def _chamfer_tool_profile(D, d_tip, angle):
@@ -4518,10 +4649,9 @@ def pocket_chamfer_path(setup, width, D=12.0, d_tip=0.5, angle=90.0, step_deg=2.
     (exakt). mode 'cz': Y = 0, Futter dreht (C) – der Fräser zeigt immer zur Drehmitte und kippt gegenüber der
     Taschenwand; X wird nachgerechnet, bis die Fase an der Wand überall `width` tief ist.
     Liefert Stirnpunkte (3D), Achsrichtung je Punkt und die erreichte Fasentiefe je Punkt."""
-    R = setup["R"]
     rho, s_cone, ta = _chamfer_tool_profile(D, d_tip, angle)
     top_leg = width * ta
-    r_mid = R + top_leg / 2
+    r_lim = setup["rmin"] + top_leg / 2                   # enger als der engste Bogen darf die Anlage nicht nach innen
     if rho_c is None:
         rho_c = 0.5 * (d_tip / 2 + D / 2)
     # Spitze nie näher als floor_clear an den Taschengrund: Anlage am Kegel nach unten begrenzen
@@ -4531,21 +4661,22 @@ def pocket_chamfer_path(setup, width, D=12.0, d_tip=0.5, angle=90.0, step_deg=2.
         raise ValueError(f"Tasche zu flach für diesen Fräser: die Spitze käme näher als {fmt(floor_clear)} mm an den "
                          f"Grund (Platz unter der Fase nur {fmt(room + floor_clear)} mm). Fräser mit größerem Spitzen-Ø, "
                          f"kleinere Fase oder weniger Sicherheitsabstand.")
-    rho_c = float(min(rho_c, D / 2 - 0.15, r_mid, rho_max_floor))
+    rho_c = float(min(rho_c, D / 2 - 0.15, r_lim, rho_max_floor))
     rho_c = max(rho_c, d_tip / 2 + 0.05)
-    e = r_mid - rho_c
-    if e < -1e-9:
+    d_in = rho_c - top_leg / 2                            # Fräserachse so weit innerhalb der Wand
+    if d_in > setup["rmin"] + 1e-6:
         raise ValueError("Tasche zu klein für diesen Fräser.")
+    e = setup.get("Rk", setup["rmin"]) - d_in
     k = np.arange(0.0, 360.0 + overlap_deg + 1e-9, step_deg)
     ph = np.radians(k)
-    hh = np.interp(((ph + np.pi) % (2 * np.pi)) - np.pi, setup["phi"], setup["h"], period=2 * np.pi)
+    Bc, Nc, hh = _cont(setup, ph)
     x_mid = hh - width / 2
     x_apex = x_mid - rho_c / ta
     x_end = x_apex + (d_tip / 2) / ta                      # Stirn des Fräsers (Spitzen-Ø)
     c0, n, u, v, mo, md = setup["c0"], setup["n"], setup["u"], setup["v"], setup["mo"], setup["md"]
-    P = c0[None, :] + x_end[:, None] * n[None, :] + e * (np.cos(ph)[:, None] * u[None, :] + np.sin(ph)[:, None] * v[None, :])
+    P = Bc - d_in * Nc + x_end[:, None] * n[None, :]
     A = np.repeat(n[None, :], len(P), axis=0)
-    out = dict(points=P, axes=A, phi=ph, e=e, rho_c=rho_c, D=D, d_tip=d_tip, angle=angle, width=width,
+    out = dict(points=P, axes=A, phi=ph, e=e, d_in=d_in, rho_c=rho_c, D=D, d_tip=d_tip, angle=angle, width=width,
                top_leg=top_leg, h=hh, mode=mode)
     # X nachrechnen, bis die Fase an der Wand überall `width` tief ist (bei 'cz' mit radialer Fräserachse)
     if True:
@@ -4576,13 +4707,12 @@ def _chamfer_depth(setup, P, A, ph, hh, D, d_tip, angle, width):
     """Erreichte Fasentiefe an der Taschenwand je Pose: tiefster Wandpunkt im Werkzeug, von der Kante gemessen
     (auch etwas seitlich, weil die Nachbarposen dort ebenfalls schneiden)."""
     rho, s_cone, ta = _chamfer_tool_profile(D, d_tip, angle)
-    c0, n, u, v, R = setup["c0"], setup["n"], setup["u"], setup["v"], setup["R"]
+    n = setup["n"]
     tt = np.linspace(-3 * width - 0.5, 0.2, 300)
     best = np.zeros(len(P))
-    for dph in (-0.06, -0.03, 0.0, 0.03, 0.06):
-        p_ = ph + dph
-        h_ = np.interp(((p_ + np.pi) % (2 * np.pi)) - np.pi, setup["phi"], setup["h"], period=2 * np.pi)
-        base = c0[None, :] + R * (np.cos(p_)[:, None] * u[None, :] + np.sin(p_)[:, None] * v[None, :])
+    for dsm in (-0.5, -0.25, 0.0, 0.25, 0.5):              # auch etwas seitlich (Nachbarposen schneiden dort mit)
+        p_ = ph + dsm * 2 * np.pi / setup["L"]
+        base, _, h_ = _cont(setup, p_)
         W = base[:, None, :] + (h_[:, None] + tt[None, :])[:, :, None] * n[None, None, :]     # (poses, t, 3)
         dq = W - P[:, None, :]
         sv = np.einsum("ptk,pk->pt", dq, A)
@@ -4594,32 +4724,55 @@ def _chamfer_depth(setup, P, A, ph, hh, D, d_tip, angle, width):
 
 
 def _chamfer_samples(model, setup, allowed, spacing, reach):
+    """Punktwolke aller Flächen (außer `allowed`) im Umkreis `reach` um die Taschenachse – stückweise erzeugt und
+    sofort gefiltert, damit lange Mantel-Dreiecke den Speicher nicht sprengen."""
     key = (spacing, round(reach, 1), tuple(sorted(allowed)))
     cache = setup.setdefault("_samples", {})
     if key in cache:
         return cache[key]
     n, c0 = setup["n"], setup["c0"]
     pts, fid = [], []
+
+    def radial(Q):
+        q = Q - c0
+        return np.sqrt(np.clip(np.einsum("ij,ij->i", q, q) - (q @ n) ** 2, 0, None))
     for i, f in enumerate(model.faces):
         if i in allowed:
             continue
         tri = f.triangles
-        q = (tri.mean(1) - c0)
-        radial = np.linalg.norm(q - np.outer(q @ n, n), axis=1)
-        sz = np.max(np.linalg.norm(tri - tri.mean(1)[:, None, :], axis=2), axis=1)
-        tri = tri[radial - sz <= reach]
         if not len(tri):
             continue
-        L = np.max(np.linalg.norm(tri[:, [1, 2, 2]] - tri[:, [0, 0, 1]], axis=2), axis=1)
-        for m in np.unique(np.maximum(1, np.ceil(L / spacing)).astype(int)):
-            tm = tri[np.maximum(1, np.ceil(L / spacing)).astype(int) == m]
-            ii, jj = np.meshgrid(np.arange(m + 1), np.arange(m + 1), indexing="ij")
-            ok = ii + jj <= m
-            a_, b_ = ii[ok] / m, jj[ok] / m
-            Q = tm[:, None, 0, :] + a_[None, :, None] * (tm[:, None, 1, :] - tm[:, None, 0, :]) + \
-                b_[None, :, None] * (tm[:, None, 2, :] - tm[:, None, 0, :])
-            pts.append(Q.reshape(-1, 3))
-            fid.append(np.full(Q.shape[0] * Q.shape[1], i))
+        cen_ = tri.mean(1)
+        sz = np.max(np.linalg.norm(tri - cen_[:, None, :], axis=2), axis=1)
+        tri = tri[radial(cen_) - sz <= reach]
+        if not len(tri):
+            continue
+        # Ecke A an der kürzesten Kante: Raster entlang A→B (kurz) und A→C (lang) – schmale, lange Dreiecke
+        # (Mantel) brauchen so nur wenige Punkte
+        e01 = np.linalg.norm(tri[:, 1] - tri[:, 0], axis=1)
+        e12 = np.linalg.norm(tri[:, 2] - tri[:, 1], axis=1)
+        e20 = np.linalg.norm(tri[:, 0] - tri[:, 2], axis=1)
+        k = np.argmin(np.stack([e01, e12, e20], 1), axis=1)       # kürzeste Kante 0-1 / 1-2 / 2-0
+        order = np.array([[0, 1, 2], [1, 2, 0], [2, 0, 1]])[k]
+        tri = np.take_along_axis(tri, order[:, :, None], axis=1)
+        m1 = np.maximum(1, np.ceil(np.linalg.norm(tri[:, 1] - tri[:, 0], axis=1) / spacing)).astype(int)
+        m2 = np.maximum(1, np.ceil(np.linalg.norm(tri[:, 2] - tri[:, 0], axis=1) / spacing)).astype(int)
+        grp = m1 * 100000 + m2
+        for g in np.unique(grp):
+            sel_ = grp == g
+            a1, a2 = int(g // 100000), int(g % 100000)
+            ii, jj = np.meshgrid(np.arange(a1 + 1), np.arange(a2 + 1), indexing="ij")
+            ok = ii / a1 + jj / a2 <= 1 + 1e-9
+            a_, b_ = ii[ok] / a1, jj[ok] / a2
+            tm_all = tri[sel_]
+            step = max(1, int(2_000_000 // max(len(a_), 1)))
+            for c_ in range(0, len(tm_all), step):
+                tm = tm_all[c_:c_ + step]
+                Q = (tm[:, None, 0, :] + a_[None, :, None] * (tm[:, None, 1, :] - tm[:, None, 0, :]) +
+                     b_[None, :, None] * (tm[:, None, 2, :] - tm[:, None, 0, :])).reshape(-1, 3)
+                keep = radial(Q) <= reach
+                pts.append(Q[keep])
+                fid.append(np.full(int(keep.sum()), i))
     res = (np.vstack(pts), np.concatenate(fid)) if pts else (np.zeros((0, 3)), np.zeros(0, int))
     cache[key] = res
     return res
@@ -4632,7 +4785,7 @@ def pocket_chamfer_collision(model, setup, path, tool_len=40.0, spacing=0.35):
     rho, s_cone, ta = _chamfer_tool_profile(D, d_tip, angle)
     top = setup["top_pts"]
     if "_allowed" not in setup:
-        allowed = {setup["face"]}
+        allowed = set(setup.get("walls", {setup["face"]}))
         for i, f in enumerate(model.faces):
             if i in allowed:
                 continue
@@ -4645,7 +4798,7 @@ def pocket_chamfer_collision(model, setup, path, tool_len=40.0, spacing=0.35):
     reach = setup["R"] + 20.0
     Q, F = _chamfer_samples(model, setup, allowed, spacing, reach)
     if not len(Q):
-        return dict(clearance=float("inf"), face=None, point=None, hits=np.zeros((0, 3)))
+        return dict(clearance=2.0, face=None, point=None, hits=np.zeros((0, 3)))
     # nur Punkte, die der Fräser überhaupt erreichen kann (Hüllzylinder um die Bahn)
     n = setup["n"]
     Pp, Ap = path["points"], path["axes"]
@@ -4658,16 +4811,33 @@ def pocket_chamfer_collision(model, setup, path, tool_len=40.0, spacing=0.35):
     hs = (Pp - cen) @ n
     keep = (rr0 <= rad) & (sn >= hs.min() - 1.0) & (sn <= hs.max() + tool_len + 1.0)
     Q, F = Q[keep], F[keep]
+    # genauer: nur Punkte nahe der Bahn (Abstand quer zur Taschenachse)
+    tilt_r = tool_len * float(np.max(np.linalg.norm(Ap - n[None, :], axis=1)))
+    lim = D / 2 + tilt_r + 0.5
+    if len(Q):
+        u_, v_ = setup["u"], setup["v"]
+        Pu, Pv = Pp @ u_, Pp @ v_
+        Pu, Pv = Pu[::max(1, len(Pu) // 400)], Pv[::max(1, len(Pv) // 400)]
+        near = np.zeros(len(Q), bool)
+        Qu, Qv = Q @ u_, Q @ v_
+        for c_ in range(0, len(Q), 20000):
+            du = Qu[c_:c_ + 20000, None] - Pu[None, :]
+            dv = Qv[c_:c_ + 20000, None] - Pv[None, :]
+            near[c_:c_ + 20000] = (du * du + dv * dv).min(axis=1) <= lim * lim
+        Q, F = Q[near], F[near]
     best = (np.inf, None, None)
     hits = []
+    Q2 = np.einsum("ij,ij->i", Q, Q)
     for P, a in zip(Pp, Ap):
-        dq = Q - P
-        s = dq @ a
-        sel = np.nonzero((s >= -0.01) & (s <= tool_len))[0]
+        s = Q @ a - P @ a
+        d2 = Q2 - 2.0 * (Q @ P) + P @ P                    # |Q - P|²
+        r2 = d2 - s * s
+        # nur Punkte im Längenbereich und nicht weiter weg als der größte Fräserradius + Reserve
+        sel = np.nonzero((s >= -0.01) & (s <= tool_len) & (r2 <= (D / 2 + 2.0) ** 2))[0]
         if not len(sel):
             continue
-        dq_s, s_s = dq[sel], s[sel]
-        rr = np.linalg.norm(dq_s - np.outer(s_s, a), axis=1)
+        s_s = s[sel]
+        rr = np.sqrt(np.clip(r2[sel], 0, None))
         cl = rr - rho(s_s)
         k = int(np.argmin(cl))
         if cl[k] < best[0]:
@@ -4676,7 +4846,9 @@ def pocket_chamfer_collision(model, setup, path, tool_len=40.0, spacing=0.35):
         if bad.any():
             hits.append(Q[sel[bad]])
     H = np.unique(np.round(np.vstack(hits), 2), axis=0) if hits else np.zeros((0, 3))
-    return dict(clearance=best[0], face=best[1], point=best[2], hits=H)
+    clear = min(best[0], 2.0)                            # weiter als 2 mm wird nicht genau gemessen
+    return dict(clearance=clear, face=best[1] if best[0] <= 2.0 else None,
+                point=best[2] if best[0] <= 2.0 else None, hits=H)
 
 
 def pocket_chamfer_max_tool(model, setup, width, D, d_tip, angle, tool_len=40.0, mode="yz", floor_clear=0.5):
@@ -4721,9 +4893,11 @@ def pocket_chamfer_eia(model, wcs, setup, path, F=200.0, S=3000, safety=2.0, F_p
         cs = cs - 360 * round((cs[0] - C0) / 360)
         rows = [(x, c, z) for (x, _, z), c in zip(rows, cs)]
     x_safe = 2 * (setup["h_max"] + safety)
-    f_ = lambda val: f"{val:.{decimals}f}"
+    f_ = lambda val: f"{(val if abs(val) >= 0.5 * 10 ** -decimals else 0.0):.{decimals}f}"
     Fp = F_plunge if F_plunge else 0.3 * F
-    head = (f"({name} - FASE {path['width']:.3f} AN RUNDER TASCHE D{2 * setup['R']:.3f}, KEGELFRAESER D{path['D']:.3f} "
+    what = (f"RUNDER TASCHE D{2 * setup['Rk']:.3f}" if setup.get("kind") == "kreis" else
+            f"TASCHE/NUT {setup['size_uv'][0]:.3f}X{setup['size_uv'][1]:.3f}")
+    head = (f"({name} - FASE {path['width']:.3f} AN {what}, KEGELFRAESER D{path['D']:.3f} "
             f"{path['angle']:.0f} GRAD, ANLAGE D{2 * path['rho_c']:.3f})")
     if cz:
         L = [head,
@@ -4737,7 +4911,9 @@ def pocket_chamfer_eia(model, wcs, setup, path, F=200.0, S=3000, safety=2.0, F_p
     else:
         L = [head,
              f"(C{C0:.3f} ANFAHREN UND KLEMMEN - FRAESER RADIAL, X = DURCHMESSER DER FRAESERSTIRN, Y QUER, Z AXIAL)",
-             f"(KREIS UM DIE TASCHE R{path['e']:.3f} IN Y/Z - X FOLGT DER KANTE {2 * setup['h_min']:.3f}..{2 * setup['h_max']:.3f})",
+             (f"(KREIS UM DIE TASCHE R{path['e']:.3f} IN Y/Z" if setup.get("kind") == "kreis" else
+              f"(KONTUR {path['d_in']:.3f} INNERHALB DER WAND IN Y/Z") +
+             f" - X FOLGT DER KANTE {2 * setup['h_min']:.3f}..{2 * setup['h_max']:.3f})",
              f"S{int(S)}",
              f"G00 X{f_(x_safe)} Y{f_(rows[0][1])} Z{f_(rows[0][2])}",
              f"G01 X{f_(rows[0][0])} F{Fp:g}", f"F{F:g}"]
@@ -4908,20 +5084,20 @@ def pocket_chamfer_band(setup, path, samples=7):
     Mantel schneidet. Liefert Gitter (n, samples, 3) und die Fasenbreite oben (am Mantel gemessen) je Punkt."""
     D, d_tip, angle = path["D"], path["d_tip"], path["angle"]
     rho, s_cone, ta = _chamfer_tool_profile(D, d_tip, angle)
-    c0, n, u, v, R = setup["c0"], setup["n"], setup["u"], setup["v"], setup["R"]
-    Rm = setup["h_max"]
+    c0, n, v = setup["c0"], setup["n"], setup["v"]
+    Rm = setup["Rm"]
     ph = path["phi"]
     P, A = path["points"], path["axes"]
     depth = path["depth"]
-    rr = R + np.linspace(0, 4 * path["width"] * max(ta, 0.3) + 1.0, 400)
+    Bc, Nc, hc = _cont(setup, ph)
+    rr = np.linspace(0, 4 * path["width"] * max(ta, 0.3) + 1.0, 400)
     grid, top_w = [], []
     for i in range(len(P)):
-        dr = math.cos(ph[i]) * u + math.sin(ph[i]) * v
-        h_e = float(np.interp(((ph[i] + np.pi) % (2 * np.pi)) - np.pi, setup["phi"], setup["h"], period=2 * np.pi))
-        E = c0 + R * dr + h_e * n
+        E = Bc[i] + hc[i] * n
         W = E - depth[i] * n
-        hm = np.sqrt(np.clip(Rm ** 2 - (rr * math.sin(ph[i])) ** 2, 0, None))
-        M = c0[None, :] + rr[:, None] * dr[None, :] + hm[:, None] * n[None, :]
+        X = Bc[i][None, :] + rr[:, None] * Nc[i][None, :]
+        hm = np.sqrt(np.clip(Rm ** 2 - ((X - c0) @ v) ** 2, 0, None))
+        M = X + hm[:, None] * n[None, :]
         cut = np.zeros(len(rr), bool)
         for j in (i - 1, i, i + 1):
             if 0 <= j < len(P):

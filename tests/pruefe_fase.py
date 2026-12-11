@@ -42,5 +42,28 @@ try:
     fehler.append("flache Tasche nicht gemeldet")
 except ValueError:
     print("flache Tasche: Meldung kommt")
+# Langloch / Längsnut (Demo_Welle): ganze Kontur, gleichmäßige Tiefe
+mw = c.parse_s3d(os.path.join(os.path.dirname(HERE), "demo", "Demo_Welle.s3d"))
+ww = c.WCS()
+ww.set_lathe(mw)
+mo_, md_ = c.main_axis(mw)
+cylw = [i for i, f in enumerate(mw.faces) if isinstance(f.surf, c.RevSurf) and f.surf.kind == "CYLINDER"
+        and abs(f.surf.d @ md_) < 0.2 and abs(f.surf.radius - 6.0) < 1e-6]
+sw = c.pocket_chamfer_setup(mw, cylw[0])
+print(f"Nut: {sw['kind']} {sw['size_uv'][0]:.3f} x {sw['size_uv'][1]:.3f}  engster Bogen R{sw['rmin']:.3f}")
+if sw["kind"] != "kontur" or abs(sw["size_uv"][0] - 28) > 0.01 or abs(sw["size_uv"][1] - 12) > 0.01:
+    fehler.append("Nutkontur falsch erkannt")
+for axes in ("yz", "cz"):
+    p, col = c.pocket_chamfer_best(mw, sw, 0.2, 12.0, 0.5, 90.0, axes=axes)
+    q = p["points"] - sw["c0"]
+    span_u = (q @ sw["u"]).max() - (q @ sw["u"]).min()
+    print(f"Nut {axes}: Tiefe {p['depth'].min():.4f} … {p['depth'].max():.4f}  Bahnlänge in Achsrichtung {span_u:.2f}"
+          f"  Luft {col['clearance']:.2f}")
+    if abs(p["depth"].min() - 0.2) > 0.005 or abs(p["depth"].max() - 0.2) > 0.005:
+        fehler.append(f"Nut {axes}: Fase ungleich")
+    if span_u < 28 - 2 * p["d_in"] - 0.05:
+        fehler.append(f"Nut {axes}: nicht die ganze Kontur")
+    if col["clearance"] < 0:
+        fehler.append(f"Nut {axes}: falsche Kollision")
 print("Abweichungen:", len(fehler), *fehler)
 sys.exit(1 if fehler else 0)

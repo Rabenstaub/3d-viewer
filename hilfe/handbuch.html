@@ -326,6 +326,14 @@ alle anderen Flächen des Teils geprüft – z. B. gegen einen Bund daneben oder
 rot = Kollision mit Fläche, Tiefe und Stelle; die Berührpunkte erscheinen rot im Bild. <b>Größten Fräser suchen</b>
 probiert kleinere Ø und nennt den größten, der passt. Der <b>Anlagepunkt am Kegel</b> wird automatisch so gewählt, dass
 am meisten Luft bleibt (weiter oben am Kegel = Fräser näher an der Taschenmitte, aber Spitze tiefer).</p>
+<p><b>Sicherheitsabstand Spitze ↔ Grund</b> (Standard 0,5 mm): Die Fräserspitze bleibt immer mindestens so weit über dem
+Taschengrund. Je flacher die Tasche, desto weiter unten am Kegel liegt dann der Anlagepunkt – der Fräser arbeitet mehr mit
+der Spitze. Reicht der Platz auch dafür nicht, meldet der Viewer „Tasche zu flach für diesen Fräser“. Im Fenster steht der
+tatsächliche Abstand der Spitze zum Grund.</p>
+<p><b>Fasenbreite oben:</b> Die Fasentiefe gilt an der Wand. Wie breit die Fase oben am Mantel wird, steht als
+„Fasenbreite oben am Mantel min … max“ im Fenster – bei der gewölbten Oberfläche ist sie nicht überall gleich. Bei
+<b>▶ Fräsen zeigen</b> entsteht die Fase hell türkis an der Kante, so weit der Fräser schon gefahren ist; so sieht man vorher,
+wie das Teil am Ende aussieht.</p>
 <p>Das Programm startet über dem Startpunkt auf Sicherheitsabstand, taucht in X ein, fährt den Kreis mit Überlappung und
 fährt mit G00 in X heraus; X ist der Durchmesser der Fräserstirn. Im Ordner <i>demo</i> liegt
 <i>Demo_Fasentasche.s3d</i>: Tasche Ø16 auf Ø40, 1 mm neben einem Bund Ø60 – dort passt ein Ø12 nicht, mit Y/Z bis Ø5,5,

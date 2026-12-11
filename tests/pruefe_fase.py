@@ -26,5 +26,21 @@ for D, soll in ((12.0, False), (5.0, True)):
     print(f"Ø{D:g}: Luft {col['clearance']:.3f}")
     if ok != soll:
         fehler.append(f"Ø{D:g}: Kollision falsch erkannt")
+# Sicherheitsabstand zum Grund und sichtbare Fase
+for axes in ("yz", "cz"):
+    p, col = c.pocket_chamfer_best(m, su, 0.2, 5.0, 0.5, 90.0, axes=axes, floor_clear=0.5)
+    band, tw = c.pocket_chamfer_band(su, p)
+    print(f"{axes}: Spitze–Grund {p['floor_gap']:.3f}  Fasenbreite oben {tw.min():.3f} … {tw.max():.3f}")
+    if p["floor_gap"] < 0.5 - 1e-6:
+        fehler.append(f"{axes}: Spitze näher als 0,5 am Grund")
+    if not (0.1 < tw.min() <= tw.max() < 0.4):
+        fehler.append(f"{axes}: Fasenbreite oben unplausibel")
+flach = dict(su)
+flach["floor"] = su["h_min"] - 0.5
+try:
+    c.pocket_chamfer_path(flach, 0.2, 8.0, 0.5, 90.0, floor_clear=0.5)
+    fehler.append("flache Tasche nicht gemeldet")
+except ValueError:
+    print("flache Tasche: Meldung kommt")
 print("Abweichungen:", len(fehler), *fehler)
 sys.exit(1 if fehler else 0)

@@ -4513,7 +4513,7 @@ def _chamfer_tool_profile(D, d_tip, angle):
 
 
 def pocket_chamfer_path(setup, width, D=12.0, d_tip=0.5, angle=90.0, step_deg=2.0, overlap_deg=10.0, rho_c=None,
-                        mode="yz"):
+                        mode="yz", floor_clear=0.5):
     """Bahn des Kegelfräsers. mode 'yz': C fest, Fräser parallel zur Taschenachse, Kreis in Y/Z, X folgt der Kante
     (exakt). mode 'cz': Y = 0, Futter dreht (C) – der Fräser zeigt immer zur Drehmitte und kippt gegenüber der
     Taschenwand; X wird nachgerechnet, bis die Fase an der Wand überall `width` tief ist.
@@ -4524,8 +4524,15 @@ def pocket_chamfer_path(setup, width, D=12.0, d_tip=0.5, angle=90.0, step_deg=2.
     r_mid = R + top_leg / 2
     if rho_c is None:
         rho_c = 0.5 * (d_tip / 2 + D / 2)
-    rho_c = float(min(rho_c, D / 2 - 0.15, r_mid))
-    rho_c = max(rho_c, d_tip / 2 + 0.1)
+    # Spitze nie näher als floor_clear an den Taschengrund: Anlage am Kegel nach unten begrenzen
+    room = (setup["h_min"] - width / 2) - setup["floor"] - floor_clear - 0.02
+    rho_max_floor = d_tip / 2 + ta * room
+    if rho_max_floor < d_tip / 2 + 0.05:
+        raise ValueError(f"Tasche zu flach für diesen Fräser: die Spitze käme näher als {fmt(floor_clear)} mm an den "
+                         f"Grund (Platz unter der Fase nur {fmt(room + floor_clear)} mm). Fräser mit größerem Spitzen-Ø, "
+                         f"kleinere Fase oder weniger Sicherheitsabstand.")
+    rho_c = float(min(rho_c, D / 2 - 0.15, r_mid, rho_max_floor))
+    rho_c = max(rho_c, d_tip / 2 + 0.05)
     e = r_mid - rho_c
     if e < -1e-9:
         raise ValueError("Tasche zu klein für diesen Fräser.")
@@ -4558,6 +4565,10 @@ def pocket_chamfer_path(setup, width, D=12.0, d_tip=0.5, angle=90.0, step_deg=2.
         out.update(points=P, axes=A)
     out["depth"] = _chamfer_depth(setup, out["points"], out["axes"], ph, hh, D, d_tip, angle, width)
     out["tilt"] = float(np.degrees(np.arccos(np.clip(np.abs(out["axes"] @ n), -1, 1))).max())
+    # tiefster Punkt der Fräserstirn über dem Grund (bei gekipptem Fräser liegt der Stirnrand tiefer)
+    sin_t = np.sqrt(np.clip(1 - (out["axes"] @ n) ** 2, 0, 1))
+    out["floor_gap"] = float(np.min((out["points"] - c0) @ n - (d_tip / 2) * sin_t - setup["floor"]))
+    out["floor_clear"] = floor_clear
     return out
 
 
@@ -4668,7 +4679,7 @@ def pocket_chamfer_collision(model, setup, path, tool_len=40.0, spacing=0.35):
     return dict(clearance=best[0], face=best[1], point=best[2], hits=H)
 
 
-def pocket_chamfer_max_tool(model, setup, width, D, d_tip, angle, tool_len=40.0, mode="yz"):
+def pocket_chamfer_max_tool(model, setup, width, D, d_tip, angle, tool_len=40.0, mode="yz", floor_clear=0.5):
     """Größter Fräser-Ø (in 0,5-mm-Schritten bis D), der ohne Kollision passt."""
     d = D
     while d > d_tip + 1.0:
@@ -4676,11 +4687,10 @@ def pocket_chamfer_max_tool(model, setup, width, D, d_tip, angle, tool_len=40.0,
         for rc in (list(np.linspace(lo, hi, 4))[::-1] if hi > lo else [None]):
             try:
                 p = pocket_chamfer_path(setup, width, d, d_tip, angle, step_deg=8.0, overlap_deg=0.0, rho_c=rc,
-                                        mode="yz")
-                if mode == "cz":
-                    p = pocket_chamfer_path(setup, width, d, d_tip, angle, step_deg=8.0, overlap_deg=0.0, rho_c=rc,
-                                            mode="cz")
+                                        mode=mode, floor_clear=floor_clear)
             except ValueError:
+                continue
+            if p["floor_gap"] < floor_clear - 0.01:
                 continue
             if pocket_chamfer_collision(model, setup, p, tool_len, spacing=0.5)["clearance"] >= 0:
                 return d
@@ -4762,14 +4772,38 @@ class ChamferStock(_StockBase):
         self.Hmax = 5.0
         self.reset()
 
+        try:
+            self.band, self.top_w = pocket_chamfer_band(setup, path)
+        except Exception:
+            self.band, self.top_w = None, None
+        self.ontop = True
+
     def _reset_state(self):
         pass
 
     def _cut(self, j):
-        return False
+        return True
 
     def mesh(self):
-        return np.zeros((3, 3)), np.zeros((0, 3), int)
+        """Fasenfläche, soweit der Fräser schon vorbei ist (Bahnpunkt = block - 1 wegen der Anfahrpose)."""
+        if self.band is None:
+            return np.zeros((3, 3)), np.zeros((0, 3), int)
+        upto = int(min(max(self.block[self.k] - 1, 0), len(self.band) - 1))
+        if upto < 1:
+            return np.zeros((3, 3)), np.zeros((0, 3), int)
+        G = self.band[:upto + 1]
+        nr, nc = G.shape[0], G.shape[1]
+        idx = np.arange(nr * nc).reshape(nr, nc)
+        q00, q10, q01, q11 = idx[:-1, :-1], idx[1:, :-1], idx[:-1, 1:], idx[1:, 1:]
+        F = np.vstack([np.stack([q00.ravel(), q10.ravel(), q11.ravel()], 1),
+                       np.stack([q00.ravel(), q11.ravel(), q01.ravel()], 1)])
+        return G.reshape(-1, 3), F
+
+    def colors(self):
+        V, _ = self.mesh()
+        C = np.empty((len(V), 4), np.float32)
+        C[...] = (0.15, 0.85, 0.95, 1.0)                 # frisch gefräste Fase: hell türkis
+        return C
 
     def progress_text(self):
         return 100.0 * self.k / max(len(self.poses) - 1, 1)
@@ -4799,7 +4833,7 @@ def tool_mesh_cone(D, d_tip, angle, L_total=40.0, n=40):
 
 
 def pocket_chamfer_best(model, setup, width, D, d_tip, angle, mode="auto", step_deg=2.0, overlap_deg=10.0,
-                        tool_len=40.0, rho_c=None, axes="yz"):
+                        tool_len=40.0, rho_c=None, axes="yz", floor_clear=0.5):
     """Bahn + Kollisionsprüfung. mode 'auto': Anlagepunkt am Kegel so wählen, dass am meisten Luft bleibt
     (bei gleicher Luft möglichst mittig); 'mitte': Mitte des Kegels; 'fest': rho_c vorgegeben."""
     lo, hi = d_tip / 2 + 0.1, D / 2 - 0.15
@@ -4810,20 +4844,25 @@ def pocket_chamfer_best(model, setup, width, D, d_tip, angle, mode="auto", step_
     else:
         cands = list(np.linspace(lo, hi, 6))
     best = None
+    last_err = None
     mid = 0.5 * (lo + hi)
     for rc in cands:
         try:
-            p = pocket_chamfer_path(setup, width, D, d_tip, angle, step_deg=6.0, overlap_deg=0.0, rho_c=rc, mode=axes)
-        except ValueError:
+            p = pocket_chamfer_path(setup, width, D, d_tip, angle, step_deg=6.0, overlap_deg=0.0, rho_c=rc, mode=axes,
+                                    floor_clear=floor_clear)
+        except ValueError as ex:
+            last_err = ex
+            continue
+        if p["floor_gap"] < floor_clear - 0.01:
             continue
         col = pocket_chamfer_collision(model, setup, p, tool_len, spacing=0.5)
         score = (min(col["clearance"], 0.5), -abs(p["rho_c"] - mid))     # Luft bis 0,5 mm zählt, dann lieber mittig
         if best is None or score > best[0]:
             best = (score, p["rho_c"])
     if best is None:
-        raise ValueError("Tasche zu klein für diesen Fräser.")
+        raise last_err if last_err is not None else ValueError("Tasche zu klein für diesen Fräser.")
     path = pocket_chamfer_path(setup, width, D, d_tip, angle, step_deg=step_deg, overlap_deg=overlap_deg, rho_c=best[1],
-                               mode=axes)
+                               mode=axes, floor_clear=floor_clear)
     col = pocket_chamfer_collision(model, setup, path, tool_len, spacing=0.35)
     return path, col
 
@@ -4862,3 +4901,37 @@ def pocket_rim_edges(model, seed_faces):
     rim = sorted({e for f in group for e in fe.get(f, []) if any(lathe(g) for g in ef.get(e, ()))},
                  key=lambda k: str(k))
     return rim, group
+
+
+def pocket_chamfer_band(setup, path, samples=7):
+    """Gefräste Fasenfläche je Bahnpunkt: vom Wandpunkt (Fasentiefe) bis zur Oberkante am Mantel, wo der Kegel den
+    Mantel schneidet. Liefert Gitter (n, samples, 3) und die Fasenbreite oben (am Mantel gemessen) je Punkt."""
+    D, d_tip, angle = path["D"], path["d_tip"], path["angle"]
+    rho, s_cone, ta = _chamfer_tool_profile(D, d_tip, angle)
+    c0, n, u, v, R = setup["c0"], setup["n"], setup["u"], setup["v"], setup["R"]
+    Rm = setup["h_max"]
+    ph = path["phi"]
+    P, A = path["points"], path["axes"]
+    depth = path["depth"]
+    rr = R + np.linspace(0, 4 * path["width"] * max(ta, 0.3) + 1.0, 400)
+    grid, top_w = [], []
+    for i in range(len(P)):
+        dr = math.cos(ph[i]) * u + math.sin(ph[i]) * v
+        h_e = float(np.interp(((ph[i] + np.pi) % (2 * np.pi)) - np.pi, setup["phi"], setup["h"], period=2 * np.pi))
+        E = c0 + R * dr + h_e * n
+        W = E - depth[i] * n
+        hm = np.sqrt(np.clip(Rm ** 2 - (rr * math.sin(ph[i])) ** 2, 0, None))
+        M = c0[None, :] + rr[:, None] * dr[None, :] + hm[:, None] * n[None, :]
+        cut = np.zeros(len(rr), bool)
+        for j in (i - 1, i, i + 1):
+            if 0 <= j < len(P):
+                dq = M - P[j]
+                sv = dq @ A[j]
+                r_ = np.linalg.norm(dq - np.outer(sv, A[j]), axis=1)
+                cut |= (sv >= 0) & (r_ <= rho(sv))
+        k = int(np.nonzero(cut)[0].max()) if cut.any() else 0
+        T = M[k]
+        top_w.append(float(np.linalg.norm(T - E)))
+        t = np.linspace(0, 1, samples)
+        grid.append(W[None, :] + t[:, None] * (T - W)[None, :])
+    return np.array(grid), np.array(top_w)

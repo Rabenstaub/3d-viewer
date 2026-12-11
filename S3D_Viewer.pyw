@@ -1291,6 +1291,10 @@ class ChamferDialog(QtWidgets.QDialog):
         form.addRow("Spitzen-Ø (Stirn)", self.tip)
         self.tlen = dsb("tlen", 40.0, 5.0, 300.0, 1)
         form.addRow("Werkzeuglänge frei (für Kollisionsprüfung)", self.tlen)
+        self.fclear = dsb("fclear", 0.5, 0.0, 20.0, 2)
+        self.fclear.setToolTip("Die Fräserspitze bleibt mindestens so weit über dem Taschengrund. Bei flachen Taschen "
+                               "schneidet der Fräser dann weiter unten am Kegel (mehr mit der Spitze).")
+        form.addRow("Sicherheitsabstand Spitze ↔ Grund (mm)", self.fclear)
         self.contact = QtWidgets.QComboBox()
         self.contact.addItem("automatisch – Anlage am Kegel mit der meisten Luft", "auto")
         self.contact.addItem("Mitte des Kegels", "mitte")
@@ -1338,6 +1342,7 @@ class ChamferDialog(QtWidgets.QDialog):
     def _save_settings(self):
         st = self.win.settings
         for k, sb in (("width", self.width_), ("D", self.D), ("ang", self.ang), ("tip", self.tip), ("tlen", self.tlen),
+                      ("fclear", self.fclear),
                       ("stepd", self.stepd), ("ovl", self.ovl), ("F", self.F), ("Fp", self.Fp), ("safe", self.safe)):
             st.setValue(f"chamf_{k}", sb.value())
         st.setValue("chamf_S", self.S.value())
@@ -1345,7 +1350,7 @@ class ChamferDialog(QtWidgets.QDialog):
 
     def _key(self):
         return (self.axes.currentData(), self.width_.value(), self.D.value(), self.ang.value(), self.tip.value(),
-                self.tlen.value())
+                self.tlen.value(), self.fclear.value())
 
     def compute(self):
         self._save_settings()
@@ -1356,7 +1361,8 @@ class ChamferDialog(QtWidgets.QDialog):
             path, col = core.pocket_chamfer_best(self.win.model, self.setup, self.width_.value(), self.D.value(),
                                                  self.tip.value(), self.ang.value(), mode=self.contact.currentData(),
                                                  step_deg=self.stepd.value(), overlap_deg=self.ovl.value(),
-                                                 tool_len=self.tlen.value(), axes=self.axes.currentData())
+                                                 tool_len=self.tlen.value(), axes=self.axes.currentData(),
+                                                 floor_clear=self.fclear.value())
         except ValueError as ex:
             self.summary.setText(f"<span style='color:#b00020'>{ex}</span>")
             return None
@@ -1375,7 +1381,14 @@ class ChamferDialog(QtWidgets.QDialog):
         else:
             lines.append(f"C {fmt(inf['C'], 3)}° fest · Kreis R{fmt(path['e'])} um die Taschenmitte in Y/Z · "
                          f"X Ø{fmt(inf['x_range'][0])} … Ø{fmt(inf['x_range'][1])} (Fräserstirn)")
-        lines.append(f"Anlage am Kegel bei Ø{fmt(2 * path['rho_c'])} · Start über der Kante bei X Ø{fmt(inf['x_safe'])}")
+        try:
+            _, top_w = core.pocket_chamfer_band(self.setup, path)
+            lines.append(f"<b>Fasenbreite oben am Mantel {fmt(top_w.min(), 3)} … {fmt(top_w.max(), 3)} mm</b> "
+                         f"(an der Wand {fmt(path['width'], 3)} tief)")
+        except Exception:
+            pass
+        lines.append(f"Anlage am Kegel bei Ø{fmt(2 * path['rho_c'])} · Spitze mindestens {fmt(path['floor_gap'], 2)} mm "
+                     f"über dem Grund · Start über der Kante bei X Ø{fmt(inf['x_safe'])}")
         if col["clearance"] < 0:
             pw = w.to_wcs(col["point"])
             q = col["point"] - self.setup["mo"]
@@ -1418,7 +1431,8 @@ class ChamferDialog(QtWidgets.QDialog):
         try:
             self.max_d = core.pocket_chamfer_max_tool(self.win.model, self.setup, self.width_.value(), self.D.value(),
                                                       self.tip.value(), self.ang.value(), self.tlen.value(),
-                                                      mode=self.axes.currentData()) or 0.0
+                                                      mode=self.axes.currentData(),
+                                                      floor_clear=self.fclear.value()) or 0.0
             self._max_key = self._key()
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
@@ -1631,7 +1645,10 @@ class SimDialog(QtWidgets.QDialog):
             self.tools.append(gl.GLMeshItem(meshdata=md, smooth=False, shader="s3d_cut", glOptions="opaque"))
         self.tool = self.tools[0]
         self.mat = gl.GLMeshItem(meshdata=gl.MeshData(vertexes=np.zeros((3, 3)), faces=np.array([[0, 1, 2]])),
-                                 smooth=False, shader="s3d_cut", glOptions="opaque")
+                                 smooth=False, shader="s3d_cut",
+                                 glOptions=GL_ONTOP if getattr(st, "ontop", False) else "opaque")
+        if getattr(st, "ontop", False):
+            self.mat.setDepthValue(15)
         P = st.tips
         self.path_item = gl.GLLinePlotItem(pos=P, color=(0.95, 0.5, 0.0, 0.8), width=1.2, antialias=True)
         self.path_item.setVisible(self.show_path.isChecked())

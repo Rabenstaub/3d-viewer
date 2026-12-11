@@ -26,6 +26,9 @@ Neu in 3.5.0
   Blaue Kreismittelpunkte (Nutbögen, Bohrungen) anklickbar – Abstand zur Stirn oder von Mitte zu Mitte messen.
   Wendelnut: Fräser-Ø einstellbar – schmalerer Fräser räumt Mitte + Runden um die Nut aus (Programm und Simulation).
   Wendelnut: radial in X an- und abfahren (Eintauch-F, am Ende G00 U+ heraus), auch in der Simulation.
+  Fase an runder Tasche auf dem Mantel (Kegelfräser): gleichmäßige Fase trotz geschwungener Kante,
+  Bahn X/Y/Z (C fest) oder X/Z/C (Y = 0), Kollisionsprüfung des Fräsers, größter passender Ø.
+  Neues Demo-Teil demo\Demo_Fasentasche.s3d.
 
 Neu in 3.4.0
 ------------

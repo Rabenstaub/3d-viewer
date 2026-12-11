@@ -1,0 +1,30 @@
+"""Prüft die Fase an der runden Tasche (Demo_Fasentasche): gleichmäßige Tiefe in beiden Achsvarianten,
+Kollision mit dem Bund bei Ø12, keine bei Ø5, Programmkopf/-ende."""
+import sys, os
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+import s3d_core as c
+
+m = c.parse_s3d(os.path.join(os.path.dirname(HERE), "demo", "Demo_Fasentasche.s3d"))
+wcs = c.WCS()
+wcs.set_lathe(m)
+wall = next(i for i, f in enumerate(m.faces) if isinstance(f.surf, c.RevSurf) and f.surf.kind == "CYLINDER"
+            and abs(f.surf.d @ c.main_axis(m)[1]) < 0.2)
+su = c.pocket_chamfer_setup(m, wall)
+fehler = []
+for axes in ("yz", "cz"):
+    p = c.pocket_chamfer_path(su, 0.2, 5.0, 0.5, 90.0, mode=axes)
+    print(f"{axes}: Fasentiefe {p['depth'].min():.4f} … {p['depth'].max():.4f}  Kippung {p['tilt']:.1f}°")
+    if abs(p["depth"].min() - 0.2) > 0.005 or abs(p["depth"].max() - 0.2) > 0.005:
+        fehler.append(f"{axes}: Fase ungleich")
+    txt, inf = c.pocket_chamfer_eia(m, wcs, su, p)
+    if not txt.rstrip().endswith("M99") or "G00 X" not in txt:
+        fehler.append(f"{axes}: Programm")
+for D, soll in ((12.0, False), (5.0, True)):
+    p, col = c.pocket_chamfer_best(m, su, 0.2, D, 0.5, 90.0)
+    ok = col["clearance"] >= 0
+    print(f"Ø{D:g}: Luft {col['clearance']:.3f}")
+    if ok != soll:
+        fehler.append(f"Ø{D:g}: Kollision falsch erkannt")
+print("Abweichungen:", len(fehler), *fehler)
+sys.exit(1 if fehler else 0)

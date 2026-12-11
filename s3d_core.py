@@ -4370,3 +4370,378 @@ def plane_floor_face(model, feat):
         if best is None or d < best[0]:
             best = (d, i)
     return None if best is None else best[1]
+
+
+# ---------------------------------------------------------------------------
+# Fase an einer runden Tasche / Bohrung auf dem Mantel (Kegelfräser, Bahn in X/Y/Z, C fest)
+# ---------------------------------------------------------------------------
+
+def pocket_chamfer_setup(model, wall_face):
+    """Runde Tasche/Bohrung quer zur Drehachse: Taschenachse n (nach außen), Rahmen u (≈ Drehachse) / v,
+    Radius R und die Höhe h(φ) der Oberkante rundherum (aus dem Netz der Wand)."""
+    f = model.faces[wall_face]
+    s = f.surf
+    if not isinstance(s, RevSurf) or s.kind != "CYLINDER":
+        raise ValueError("Bitte die zylindrische Wand der runden Tasche (oder ihre Oberkante) wählen.")
+    mo, md = main_axis(model)
+    n = unit(s.d)
+    if abs(n @ md) > 0.2:
+        raise ValueError("Diese Tasche liegt nicht quer zur Drehachse (sie ist axial) – dafür ist die Fase hier nicht gedacht.")
+    # Fußpunkt der Taschenachse an der Drehachse (nächster Punkt der beiden Achsen)
+    w0 = s.o - mo
+    b_ = n @ md
+    den = 1 - b_ * b_
+    t_n = ((n @ w0) * -1 + b_ * (md @ w0)) / den if den > 1e-9 else -(n @ w0)
+    c0 = s.o + t_n * n
+    T = f.triangles.reshape(-1, 3)
+    if ((T - c0) @ n).mean() < 0:
+        n = -n
+    u = unit(md - (md @ n) * n)
+    v = np.cross(n, u)
+    R = float(s.radius)
+    # Randkanten des Wandnetzes → oberer Rand
+    tri = f.triangles
+    key = np.round(tri.reshape(-1, 3), 5)
+    uniq, inv = np.unique(key, axis=0, return_inverse=True)
+    inv = inv.reshape(-1).reshape(-1, 3)
+    E = np.sort(np.concatenate([inv[:, [0, 1]], inv[:, [1, 2]], inv[:, [2, 0]]]), axis=1)
+    e_u, cnt = np.unique(E, axis=0, return_counts=True)
+    bnd = e_u[cnt == 1]
+    vid = np.unique(bnd.reshape(-1))
+    Pv = uniq[vid]
+    h = (Pv - c0) @ n
+    top = h > 0.5 * (h.max() + h.min())
+    Pt, ht = Pv[top], h[top]
+    q = Pt - c0
+    phi = np.arctan2(q @ v, q @ u)
+    o = np.argsort(phi)
+    phi, ht = phi[o], ht[o]
+    grid = np.radians(np.arange(0.0, 360.0, 1.0)) - np.pi
+    hg = np.interp(grid, np.r_[phi - 2 * np.pi, phi, phi + 2 * np.pi], np.r_[ht, ht, ht])
+    return dict(face=wall_face, c0=c0, n=n, u=u, v=v, R=R, phi=grid, h=hg, h_min=float(ht.min()),
+                h_max=float(ht.max()), floor=float(h.min()), top_pts=Pt, mo=mo, md=md)
+
+
+def _chamfer_tool_profile(D, d_tip, angle):
+    ta = math.tan(math.radians(angle / 2.0))
+    s_cone = (D / 2 - d_tip / 2) / ta
+
+    def rho(sv):
+        return np.where(sv <= s_cone, d_tip / 2 + np.clip(sv, 0, None) * ta, D / 2)
+    return rho, s_cone, ta
+
+
+def pocket_chamfer_path(setup, width, D=12.0, d_tip=0.5, angle=90.0, step_deg=2.0, overlap_deg=10.0, rho_c=None,
+                        mode="yz"):
+    """Bahn des Kegelfräsers. mode 'yz': C fest, Fräser parallel zur Taschenachse, Kreis in Y/Z, X folgt der Kante
+    (exakt). mode 'cz': Y = 0, Futter dreht (C) – der Fräser zeigt immer zur Drehmitte und kippt gegenüber der
+    Taschenwand; X wird nachgerechnet, bis die Fase an der Wand überall `width` tief ist.
+    Liefert Stirnpunkte (3D), Achsrichtung je Punkt und die erreichte Fasentiefe je Punkt."""
+    R = setup["R"]
+    rho, s_cone, ta = _chamfer_tool_profile(D, d_tip, angle)
+    top_leg = width * ta
+    r_mid = R + top_leg / 2
+    if rho_c is None:
+        rho_c = 0.5 * (d_tip / 2 + D / 2)
+    rho_c = float(min(rho_c, D / 2 - 0.15, r_mid))
+    rho_c = max(rho_c, d_tip / 2 + 0.1)
+    e = r_mid - rho_c
+    if e < -1e-9:
+        raise ValueError("Tasche zu klein für diesen Fräser.")
+    k = np.arange(0.0, 360.0 + overlap_deg + 1e-9, step_deg)
+    ph = np.radians(k)
+    hh = np.interp(((ph + np.pi) % (2 * np.pi)) - np.pi, setup["phi"], setup["h"], period=2 * np.pi)
+    x_mid = hh - width / 2
+    x_apex = x_mid - rho_c / ta
+    x_end = x_apex + (d_tip / 2) / ta                      # Stirn des Fräsers (Spitzen-Ø)
+    c0, n, u, v, mo, md = setup["c0"], setup["n"], setup["u"], setup["v"], setup["mo"], setup["md"]
+    P = c0[None, :] + x_end[:, None] * n[None, :] + e * (np.cos(ph)[:, None] * u[None, :] + np.sin(ph)[:, None] * v[None, :])
+    A = np.repeat(n[None, :], len(P), axis=0)
+    out = dict(points=P, axes=A, phi=ph, e=e, rho_c=rho_c, D=D, d_tip=d_tip, angle=angle, width=width,
+               top_leg=top_leg, h=hh, mode=mode)
+    # X nachrechnen, bis die Fase an der Wand überall `width` tief ist (bei 'cz' mit radialer Fräserachse)
+    if True:
+        for _ in range(5):
+            if mode == "cz":
+                q = P - mo
+                radial = q - np.outer(q @ md, md)
+                A = radial / np.linalg.norm(radial, axis=1)[:, None]
+            depth = _chamfer_depth(setup, P, A, ph, hh, D, d_tip, angle, width)
+            err = depth - width                             # zu tief → Fräser zurück (nach außen)
+            cosg = np.abs(A @ n)
+            P = P + (err / np.maximum(cosg, 0.3))[:, None] * A
+        if mode == "cz":
+            q = P - mo
+            radial = q - np.outer(q @ md, md)
+            A = radial / np.linalg.norm(radial, axis=1)[:, None]
+        out.update(points=P, axes=A)
+    out["depth"] = _chamfer_depth(setup, out["points"], out["axes"], ph, hh, D, d_tip, angle, width)
+    out["tilt"] = float(np.degrees(np.arccos(np.clip(np.abs(out["axes"] @ n), -1, 1))).max())
+    return out
+
+
+def _chamfer_depth(setup, P, A, ph, hh, D, d_tip, angle, width):
+    """Erreichte Fasentiefe an der Taschenwand je Pose: tiefster Wandpunkt im Werkzeug, von der Kante gemessen
+    (auch etwas seitlich, weil die Nachbarposen dort ebenfalls schneiden)."""
+    rho, s_cone, ta = _chamfer_tool_profile(D, d_tip, angle)
+    c0, n, u, v, R = setup["c0"], setup["n"], setup["u"], setup["v"], setup["R"]
+    tt = np.linspace(-3 * width - 0.5, 0.2, 300)
+    best = np.zeros(len(P))
+    for dph in (-0.06, -0.03, 0.0, 0.03, 0.06):
+        p_ = ph + dph
+        h_ = np.interp(((p_ + np.pi) % (2 * np.pi)) - np.pi, setup["phi"], setup["h"], period=2 * np.pi)
+        base = c0[None, :] + R * (np.cos(p_)[:, None] * u[None, :] + np.sin(p_)[:, None] * v[None, :])
+        W = base[:, None, :] + (h_[:, None] + tt[None, :])[:, :, None] * n[None, None, :]     # (poses, t, 3)
+        dq = W - P[:, None, :]
+        sv = np.einsum("ptk,pk->pt", dq, A)
+        r = np.linalg.norm(dq - sv[:, :, None] * A[:, None, :], axis=2)
+        inside = (sv >= 0) & (r <= rho(sv))
+        dep = np.where(inside, -tt[None, :], 0.0).max(axis=1)
+        best = np.maximum(best, dep)
+    return best
+
+
+def _chamfer_samples(model, setup, allowed, spacing, reach):
+    key = (spacing, round(reach, 1), tuple(sorted(allowed)))
+    cache = setup.setdefault("_samples", {})
+    if key in cache:
+        return cache[key]
+    n, c0 = setup["n"], setup["c0"]
+    pts, fid = [], []
+    for i, f in enumerate(model.faces):
+        if i in allowed:
+            continue
+        tri = f.triangles
+        q = (tri.mean(1) - c0)
+        radial = np.linalg.norm(q - np.outer(q @ n, n), axis=1)
+        sz = np.max(np.linalg.norm(tri - tri.mean(1)[:, None, :], axis=2), axis=1)
+        tri = tri[radial - sz <= reach]
+        if not len(tri):
+            continue
+        L = np.max(np.linalg.norm(tri[:, [1, 2, 2]] - tri[:, [0, 0, 1]], axis=2), axis=1)
+        for m in np.unique(np.maximum(1, np.ceil(L / spacing)).astype(int)):
+            tm = tri[np.maximum(1, np.ceil(L / spacing)).astype(int) == m]
+            ii, jj = np.meshgrid(np.arange(m + 1), np.arange(m + 1), indexing="ij")
+            ok = ii + jj <= m
+            a_, b_ = ii[ok] / m, jj[ok] / m
+            Q = tm[:, None, 0, :] + a_[None, :, None] * (tm[:, None, 1, :] - tm[:, None, 0, :]) + \
+                b_[None, :, None] * (tm[:, None, 2, :] - tm[:, None, 0, :])
+            pts.append(Q.reshape(-1, 3))
+            fid.append(np.full(Q.shape[0] * Q.shape[1], i))
+    res = (np.vstack(pts), np.concatenate(fid)) if pts else (np.zeros((0, 3)), np.zeros(0, int))
+    cache[key] = res
+    return res
+
+
+def pocket_chamfer_collision(model, setup, path, tool_len=40.0, spacing=0.35):
+    """Fräser (Kegel + Zylinder Ø D bis tool_len) entlang der Bahn gegen alle Flächen prüfen, außer der Taschenwand
+    und den Flächen an ihrer Oberkante. Ergebnis: kleinste Luft (mm, negativ = Kollision), Fläche, Punkt."""
+    D, d_tip, angle = path["D"], path["d_tip"], path["angle"]
+    rho, s_cone, ta = _chamfer_tool_profile(D, d_tip, angle)
+    top = setup["top_pts"]
+    if "_allowed" not in setup:
+        allowed = {setup["face"]}
+        for i, f in enumerate(model.faces):
+            if i in allowed:
+                continue
+            V = f.triangles.reshape(-1, 3)
+            d = np.min(np.linalg.norm(V[::max(1, len(V) // 4000), None, :] - top[None, ::max(1, len(top) // 200), :], axis=2))
+            if d < 0.05:
+                allowed.add(i)
+        setup["_allowed"] = allowed
+    allowed = setup["_allowed"]
+    reach = setup["R"] + 20.0
+    Q, F = _chamfer_samples(model, setup, allowed, spacing, reach)
+    if not len(Q):
+        return dict(clearance=float("inf"), face=None, point=None, hits=np.zeros((0, 3)))
+    # nur Punkte, die der Fräser überhaupt erreichen kann (Hüllzylinder um die Bahn)
+    n = setup["n"]
+    Pp, Ap = path["points"], path["axes"]
+    cen = Pp.mean(0)
+    rad = float(np.max(np.linalg.norm((Pp - cen) - np.outer((Pp - cen) @ n, n), axis=1))) + D / 2 + tool_len * \
+        float(np.max(np.linalg.norm(Ap - n[None, :], axis=1))) + 1.0
+    dq0 = Q - cen
+    sn = dq0 @ n
+    rr0 = np.linalg.norm(dq0 - np.outer(sn, n), axis=1)
+    hs = (Pp - cen) @ n
+    keep = (rr0 <= rad) & (sn >= hs.min() - 1.0) & (sn <= hs.max() + tool_len + 1.0)
+    Q, F = Q[keep], F[keep]
+    best = (np.inf, None, None)
+    hits = []
+    for P, a in zip(Pp, Ap):
+        dq = Q - P
+        s = dq @ a
+        sel = np.nonzero((s >= -0.01) & (s <= tool_len))[0]
+        if not len(sel):
+            continue
+        dq_s, s_s = dq[sel], s[sel]
+        rr = np.linalg.norm(dq_s - np.outer(s_s, a), axis=1)
+        cl = rr - rho(s_s)
+        k = int(np.argmin(cl))
+        if cl[k] < best[0]:
+            best = (float(cl[k]), int(F[sel[k]]), Q[sel[k]])
+        bad = cl < 0
+        if bad.any():
+            hits.append(Q[sel[bad]])
+    H = np.unique(np.round(np.vstack(hits), 2), axis=0) if hits else np.zeros((0, 3))
+    return dict(clearance=best[0], face=best[1], point=best[2], hits=H)
+
+
+def pocket_chamfer_max_tool(model, setup, width, D, d_tip, angle, tool_len=40.0, mode="yz"):
+    """Größter Fräser-Ø (in 0,5-mm-Schritten bis D), der ohne Kollision passt."""
+    d = D
+    while d > d_tip + 1.0:
+        lo, hi = d_tip / 2 + 0.1, d / 2 - 0.15
+        for rc in (list(np.linspace(lo, hi, 4))[::-1] if hi > lo else [None]):
+            try:
+                p = pocket_chamfer_path(setup, width, d, d_tip, angle, step_deg=8.0, overlap_deg=0.0, rho_c=rc,
+                                        mode="yz")
+                if mode == "cz":
+                    p = pocket_chamfer_path(setup, width, d, d_tip, angle, step_deg=8.0, overlap_deg=0.0, rho_c=rc,
+                                            mode="cz")
+            except ValueError:
+                continue
+            if pocket_chamfer_collision(model, setup, p, tool_len, spacing=0.5)["clearance"] >= 0:
+                return d
+        d -= 0.5
+    return None
+
+
+def pocket_chamfer_eia(model, wcs, setup, path, F=200.0, S=3000, safety=2.0, F_plunge=None, decimals=4,
+                       name="FASE"):
+    """DIN-ISO-Programm, absolut. Y/Z: C fest auf der Taschenlage, G01 X(Ø) Y Z. C/Z: Y = 0, G01 X(Ø) Z C.
+    Startet über dem Startpunkt auf Sicherheitshöhe, taucht in X ein, fährt den Kreis (+Überlappung), fährt in X heraus."""
+    n, mo, md, v = setup["n"], setup["mo"], setup["md"], setup["v"]
+    e1, e2 = angle_frame(md, wcs)
+    C0 = math.degrees(math.atan2(n @ e2, n @ e1)) % 360
+    cz = path.get("mode") == "cz"
+    rows = []
+    for P in path["points"]:
+        q = P - mo
+        a = q @ md
+        z = float(wcs.to_wcs(mo + a * md)[2])
+        r = q - a * md
+        if cz:
+            rows.append((2 * float(np.linalg.norm(r)), math.degrees(math.atan2(r @ e2, r @ e1)), z))
+        else:
+            rows.append((2 * float(q @ n), float(q @ v), z))
+    if cz:
+        cs = np.degrees(np.unwrap(np.radians([r[1] for r in rows])))
+        cs = cs - 360 * round((cs[0] - C0) / 360)
+        rows = [(x, c, z) for (x, _, z), c in zip(rows, cs)]
+    x_safe = 2 * (setup["h_max"] + safety)
+    f_ = lambda val: f"{val:.{decimals}f}"
+    Fp = F_plunge if F_plunge else 0.3 * F
+    head = (f"({name} - FASE {path['width']:.3f} AN RUNDER TASCHE D{2 * setup['R']:.3f}, KEGELFRAESER D{path['D']:.3f} "
+            f"{path['angle']:.0f} GRAD, ANLAGE D{2 * path['rho_c']:.3f})")
+    if cz:
+        L = [head,
+             "(Y0 - FUTTER DREHT: X = DURCHMESSER DER FRAESERSTIRN, Z AXIAL, C ABSOLUT, FRAESER RADIAL)",
+             f"(FRAESER KIPPT GEGEN DIE TASCHENWAND BIS {path['tilt']:.1f} GRAD - X IST AUF GLEICHE FASENTIEFE GERECHNET)",
+             f"S{int(S)}",
+             f"G00 X{f_(x_safe)} Y0 Z{f_(rows[0][2])} C{f_(rows[0][1])}",
+             f"G01 X{f_(rows[0][0])} F{Fp:g}", f"F{F:g}"]
+        for x, c, z in rows[1:]:
+            L.append(f"X{f_(x)} Z{f_(z)} C{f_(c)}")
+    else:
+        L = [head,
+             f"(C{C0:.3f} ANFAHREN UND KLEMMEN - FRAESER RADIAL, X = DURCHMESSER DER FRAESERSTIRN, Y QUER, Z AXIAL)",
+             f"(KREIS UM DIE TASCHE R{path['e']:.3f} IN Y/Z - X FOLGT DER KANTE {2 * setup['h_min']:.3f}..{2 * setup['h_max']:.3f})",
+             f"S{int(S)}",
+             f"G00 X{f_(x_safe)} Y{f_(rows[0][1])} Z{f_(rows[0][2])}",
+             f"G01 X{f_(rows[0][0])} F{Fp:g}", f"F{F:g}"]
+        for x, y, z in rows[1:]:
+            L.append(f"X{f_(x)} Y{f_(y)} Z{f_(z)}")
+    L.append(f"G00 X{f_(x_safe)}")
+    L.append("M99")
+    length = float(np.linalg.norm(np.diff(path["points"], axis=0), axis=1).sum())
+    return "\r\n".join(L) + "\r\n", dict(C=C0, blocks=len(rows), x_safe=x_safe, length=length, cz=cz,
+                                         x_range=(min(r[0] for r in rows), max(r[0] for r in rows)),
+                                         c_range=(min(r[1] for r in rows), max(r[1] for r in rows)) if cz else None)
+
+
+class ChamferStock(_StockBase):
+    """Nur Fräserbewegung (Kegelfräser) für die Vorführung – Kollisionsstellen werden im Dialog markiert."""
+
+    def __init__(self, setup, path, safety=2.0):
+        n = setup["n"]
+        P = path["points"]
+        a0, a1 = path["axes"][0], path["axes"][-1]
+        up = P[0] + (setup["h_max"] + safety - (P[0] - setup["c0"]) @ n) / max(abs(a0 @ n), 0.3) * a0
+        up_end = P[-1] + (setup["h_max"] + safety - (P[-1] - setup["c0"]) @ n) / max(abs(a1 @ n), 0.3) * a1
+        Ps = np.vstack([up, P, up_end])
+        Ax = np.vstack([path["axes"][:1], path["axes"], path["axes"][-1:]])
+        dense, self.block = _dense_poses(np.hstack([Ps, Ax]), 0.3)
+        self.poses = dense
+        self.tips = dense[:, :3]
+        self.axes = dense[:, 3:6] / np.linalg.norm(dense[:, 3:6], axis=1)[:, None]
+        self.Rt = path["D"] / 2
+        self.radii = [self.Rt]
+        self.tool_def = (path["D"], path["d_tip"], path["angle"])
+        self.Hmax = 5.0
+        self.reset()
+
+    def _reset_state(self):
+        pass
+
+    def _cut(self, j):
+        return False
+
+    def mesh(self):
+        return np.zeros((3, 3)), np.zeros((0, 3), int)
+
+    def progress_text(self):
+        return 100.0 * self.k / max(len(self.poses) - 1, 1)
+
+
+def tool_mesh_cone(D, d_tip, angle, L_total=40.0, n=40):
+    """Kegelfräser (Senker) entlang +z, Stirn bei z=0: Ecken, Dreiecke, Farbe je Dreieck."""
+    ta = math.tan(math.radians(angle / 2.0))
+    h_cone = (D / 2 - d_tip / 2) / ta
+    ang = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    ring = lambda r, z: np.column_stack([r * np.cos(ang), r * np.sin(ang), np.full(n, z)])
+    V = np.vstack([ring(d_tip / 2, 0), ring(D / 2, h_cone), ring(D / 2, h_cone + 6), ring(0.85 * D / 2, h_cone + 6),
+                   ring(0.85 * D / 2, L_total), [[0, 0, 0]], [[0, 0, L_total]]])
+    F, C = [], []
+    gold, dark, steel = (0.86, 0.70, 0.28, 1), (0.35, 0.28, 0.10, 1), (0.70, 0.72, 0.76, 1)
+    for i in range(n):
+        j = (i + 1) % n
+        stripe = (i * 3 // n) != (j * 3 // n)
+        for base, col in ((0, dark if stripe else gold), (n, gold), (3 * n, steel)):
+            F += [[base + i, base + n + i, base + n + j], [base + i, base + n + j, base + j]]
+            C += [col, col]
+        F += [[2 * n + i, 3 * n + i, 3 * n + j], [2 * n + i, 3 * n + j, 2 * n + j]]
+        C += [steel, steel]
+        F += [[5 * n, j, i], [5 * n + 1, 4 * n + i, 4 * n + j]]
+        C += [dark, steel]
+    return V, np.array(F), np.array(C, float)
+
+
+def pocket_chamfer_best(model, setup, width, D, d_tip, angle, mode="auto", step_deg=2.0, overlap_deg=10.0,
+                        tool_len=40.0, rho_c=None, axes="yz"):
+    """Bahn + Kollisionsprüfung. mode 'auto': Anlagepunkt am Kegel so wählen, dass am meisten Luft bleibt
+    (bei gleicher Luft möglichst mittig); 'mitte': Mitte des Kegels; 'fest': rho_c vorgegeben."""
+    lo, hi = d_tip / 2 + 0.1, D / 2 - 0.15
+    if mode == "fest" and rho_c:
+        cands = [rho_c]
+    elif mode == "mitte" or hi <= lo:
+        cands = [None]
+    else:
+        cands = list(np.linspace(lo, hi, 6))
+    best = None
+    mid = 0.5 * (lo + hi)
+    for rc in cands:
+        try:
+            p = pocket_chamfer_path(setup, width, D, d_tip, angle, step_deg=6.0, overlap_deg=0.0, rho_c=rc, mode=axes)
+        except ValueError:
+            continue
+        col = pocket_chamfer_collision(model, setup, p, tool_len, spacing=0.5)
+        score = (min(col["clearance"], 0.5), -abs(p["rho_c"] - mid))     # Luft bis 0,5 mm zählt, dann lieber mittig
+        if best is None or score > best[0]:
+            best = (score, p["rho_c"])
+    if best is None:
+        raise ValueError("Tasche zu klein für diesen Fräser.")
+    path = pocket_chamfer_path(setup, width, D, d_tip, angle, step_deg=step_deg, overlap_deg=overlap_deg, rho_c=best[1],
+                               mode=axes)
+    col = pocket_chamfer_collision(model, setup, path, tool_len, spacing=0.35)
+    return path, col

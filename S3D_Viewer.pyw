@@ -1246,6 +1246,217 @@ class GrooveDialog(QtWidgets.QDialog):
         super().closeEvent(ev)
 
 
+class ChamferDialog(QtWidgets.QDialog):
+    """Fase an runder Tasche/Bohrung auf dem Mantel mit Kegelfräser: Bahn in X/Y/Z (C fest) oder X/Z/C (Y = 0),
+    gleichmäßige Fasentiefe, Kollisionsprüfung des Fräsers gegen das Bauteil, DIN-ISO-Unterprogramm."""
+
+    def __init__(self, win, wall_face):
+        super().__init__(win)
+        self.win, self.wall = win, wall_face
+        self.setWindowTitle("Fase an runder Tasche → DIN-ISO-Unterprogramm")
+        self.setModal(False)
+        self.resize(600, 720)
+        self.setup = core.pocket_chamfer_setup(win.model, wall_face)
+        lay = QtWidgets.QVBoxLayout(self)
+        su = self.setup
+        head = QtWidgets.QLabel(
+            f"<b>Runde Tasche Ø{fmt(2 * su['R'])}</b> · Oberkante X Ø{fmt(2 * su['h_min'])} … Ø{fmt(2 * su['h_max'])} "
+            f"(geschwungen) · Grund X Ø{fmt(2 * su['floor'])}")
+        head.setWordWrap(True)
+        lay.addWidget(head)
+        form = QtWidgets.QFormLayout()
+        st = win.settings
+
+        def dsb(key, val, lo, hi, dec):
+            sb = QtWidgets.QDoubleSpinBox()
+            sb.setRange(lo, hi)
+            sb.setDecimals(dec)
+            try:
+                sb.setValue(float(st.value(f"chamf_{key}", val)))
+            except (TypeError, ValueError):
+                sb.setValue(val)
+            return sb
+        self.axes = QtWidgets.QComboBox()
+        self.axes.addItem("C fest, Fräser parallel zur Tasche – Y/Z-Kreis, X folgt (exakt)", "yz")
+        self.axes.addItem("Y = 0, Futter dreht – C/Z, X folgt (Fräser kippt, Tiefe nachgerechnet)", "cz")
+        self.axes.setCurrentIndex(max(self.axes.findData(st.value("chamf_axes", "yz")), 0))
+        form.addRow("Achsen", self.axes)
+        self.width_ = dsb("width", 0.2, 0.01, 10.0, 3)
+        form.addRow("Fasenbreite (Tiefe an der Wand, mm)", self.width_)
+        self.D = dsb("D", 12.0, 1.0, 60.0, 2)
+        form.addRow("Kegelfräser Ø", self.D)
+        self.ang = dsb("ang", 90.0, 30.0, 150.0, 1)
+        form.addRow("Spitzenwinkel (°) – 90° ergibt 45°-Fase", self.ang)
+        self.tip = dsb("tip", 0.5, 0.0, 20.0, 2)
+        form.addRow("Spitzen-Ø (Stirn)", self.tip)
+        self.tlen = dsb("tlen", 40.0, 5.0, 300.0, 1)
+        form.addRow("Werkzeuglänge frei (für Kollisionsprüfung)", self.tlen)
+        self.contact = QtWidgets.QComboBox()
+        self.contact.addItem("automatisch – Anlage am Kegel mit der meisten Luft", "auto")
+        self.contact.addItem("Mitte des Kegels", "mitte")
+        form.addRow("Anlagepunkt am Kegel", self.contact)
+        self.stepd = dsb("stepd", 2.0, 0.2, 15.0, 2)
+        form.addRow("Winkelschritt (°)", self.stepd)
+        self.ovl = dsb("ovl", 10.0, 0.0, 90.0, 1)
+        form.addRow("Überlappung am Ende (°)", self.ovl)
+        self.S = QtWidgets.QSpinBox()
+        self.S.setRange(1, 60000)
+        self.S.setValue(int(float(st.value("chamf_S", 3000))))
+        form.addRow("Drehzahl S", self.S)
+        self.F = dsb("F", 200.0, 1.0, 20000.0, 1)
+        form.addRow("Vorschub F", self.F)
+        self.Fp = dsb("Fp", 60.0, 1.0, 20000.0, 1)
+        form.addRow("Eintauch-Vorschub F", self.Fp)
+        self.safe = dsb("safe", 2.0, 0.0, 50.0, 2)
+        form.addRow("Sicherheitsabstand über der Kante (mm)", self.safe)
+        self.dec = QtWidgets.QSpinBox()
+        self.dec.setRange(3, 6)
+        self.dec.setValue(4)
+        form.addRow("Nachkommastellen", self.dec)
+        self.prog = QtWidgets.QLineEdit("3630")
+        form.addRow("Programmnummer / Dateiname", self.prog)
+        lay.addLayout(form)
+        self.summary = QtWidgets.QLabel("")
+        self.summary.setWordWrap(True)
+        self.summary.setTextFormat(Qt.TextFormat.RichText)
+        lay.addWidget(self.summary)
+        bl = QtWidgets.QHBoxLayout()
+        for t, f in (("Berechnen + prüfen", self.preview), ("Größten Fräser suchen", self.find_max),
+                     ("▶ Fräsen zeigen", self.simulate), ("Als .EIA speichern …", self.save), ("Schließen", self.close)):
+            b = QtWidgets.QPushButton(t)
+            b.clicked.connect(f)
+            bl.addWidget(b)
+        lay.addLayout(bl)
+        warn = QtWidgets.QLabel("Geprüft wird der Fräser (Kegel + Schaft als Zylinder Ø D) gegen das Bauteil – nicht gegen "
+                                "Futter, Halter oder Maschine. Erst simulieren, dann in der Luft testen.")
+        warn.setWordWrap(True)
+        warn.setStyleSheet("color:#b05a00")
+        lay.addWidget(warn)
+        self.items, self.path, self.col, self.txt, self.max_d = [], None, None, "", None
+        QtCore.QTimer.singleShot(0, self.preview)
+
+    def _save_settings(self):
+        st = self.win.settings
+        for k, sb in (("width", self.width_), ("D", self.D), ("ang", self.ang), ("tip", self.tip), ("tlen", self.tlen),
+                      ("stepd", self.stepd), ("ovl", self.ovl), ("F", self.F), ("Fp", self.Fp), ("safe", self.safe)):
+            st.setValue(f"chamf_{k}", sb.value())
+        st.setValue("chamf_S", self.S.value())
+        st.setValue("chamf_axes", self.axes.currentData())
+
+    def _key(self):
+        return (self.axes.currentData(), self.width_.value(), self.D.value(), self.ang.value(), self.tip.value(),
+                self.tlen.value())
+
+    def compute(self):
+        self._save_settings()
+        if getattr(self, "_max_key", None) != self._key():
+            self.max_d = None                       # Ergebnis „größter Fräser“ gilt nur für dieselben Eingaben
+        QtWidgets.QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            path, col = core.pocket_chamfer_best(self.win.model, self.setup, self.width_.value(), self.D.value(),
+                                                 self.tip.value(), self.ang.value(), mode=self.contact.currentData(),
+                                                 step_deg=self.stepd.value(), overlap_deg=self.ovl.value(),
+                                                 tool_len=self.tlen.value(), axes=self.axes.currentData())
+        except ValueError as ex:
+            self.summary.setText(f"<span style='color:#b00020'>{ex}</span>")
+            return None
+        finally:
+            QtWidgets.QApplication.restoreOverrideCursor()
+        txt, inf = core.pocket_chamfer_eia(self.win.model, self.win.wcs, self.setup, path, F=self.F.value(),
+                                           S=self.S.value(), safety=self.safe.value(), F_plunge=self.Fp.value(),
+                                           decimals=self.dec.value(), name=f"O{self.prog.text().strip()} FASE")
+        self.path, self.col, self.txt = path, col, txt
+        w = self.win.wcs
+        lines = [f"<b>{inf['blocks']} Sätze · Weg {fmt(inf['length'])} mm · Fasentiefe an der Wand "
+                 f"{fmt(path['depth'].min(), 3)} … {fmt(path['depth'].max(), 3)} mm</b>"]
+        if inf["cz"]:
+            lines.append(f"Y = 0 · C {fmt(inf['c_range'][0], 2)}° … {fmt(inf['c_range'][1], 2)}° · X Ø{fmt(inf['x_range'][0])} … "
+                         f"Ø{fmt(inf['x_range'][1])} · Fräser kippt bis {fmt(path['tilt'], 1)}° gegen die Taschenwand")
+        else:
+            lines.append(f"C {fmt(inf['C'], 3)}° fest · Kreis R{fmt(path['e'])} um die Taschenmitte in Y/Z · "
+                         f"X Ø{fmt(inf['x_range'][0])} … Ø{fmt(inf['x_range'][1])} (Fräserstirn)")
+        lines.append(f"Anlage am Kegel bei Ø{fmt(2 * path['rho_c'])} · Start über der Kante bei X Ø{fmt(inf['x_safe'])}")
+        if col["clearance"] < 0:
+            pw = w.to_wcs(col["point"])
+            q = col["point"] - self.setup["mo"]
+            dia = 2 * float(np.linalg.norm(q - (q @ self.setup["md"]) * self.setup["md"]))
+            fname = self.win.model.faces[col["face"]].id if col["face"] is not None else "?"
+            lines.append(f"<span style='color:#b00020'><b>Kollision:</b> Fräser Ø{fmt(path['D'])} schneidet {fname} um "
+                         f"{fmt(-col['clearance'], 2)} mm (bei Z {fmt(pw[2])}, Ø{fmt(dia)}) – "
+                         f"rote Punkte im Bild. „Größten Fräser suchen“ zeigt, was passt.</span>")
+        elif np.isfinite(col["clearance"]):
+            lines.append(f"<span style='color:#1f7a3a'><b>Keine Kollision</b> – kleinste Luft zu anderen Flächen "
+                         f"{fmt(col['clearance'], 2)} mm.</span>")
+        if self.max_d is not None:
+            lines.append(f"Größter Fräser, der passt: <b>Ø{fmt(self.max_d)}</b>" if self.max_d else
+                         "Kein Fräser ab Ø1 passt ohne Kollision.")
+        self.summary.setText("<br>".join(lines))
+        return path
+
+    def preview(self):
+        path = self.compute()
+        self.clear_preview()
+        if path is None:
+            return
+        it = gl.GLLinePlotItem(pos=path["points"], color=(0.95, 0.5, 0.0, 1.0), width=2.5, antialias=True,
+                               glOptions=GL_ONTOP)
+        it.setDepthValue(20)
+        self.items = [it]
+        if self.col is not None and len(self.col["hits"]):
+            H = self.col["hits"]
+            if len(H) > 3000:
+                H = H[np.linspace(0, len(H) - 1, 3000).astype(int)]
+            hit = gl.GLScatterPlotItem(pos=H, size=5, color=(0.86, 0.05, 0.05, 1.0), pxMode=True, glOptions=GL_ONTOP)
+            hit.setDepthValue(22)
+            self.items.append(hit)
+        for x in self.items:
+            self.win.view.addItem(x)
+
+    def find_max(self):
+        self._save_settings()
+        QtWidgets.QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            self.max_d = core.pocket_chamfer_max_tool(self.win.model, self.setup, self.width_.value(), self.D.value(),
+                                                      self.tip.value(), self.ang.value(), self.tlen.value(),
+                                                      mode=self.axes.currentData()) or 0.0
+            self._max_key = self._key()
+        finally:
+            QtWidgets.QApplication.restoreOverrideCursor()
+        self.preview()
+
+    def clear_preview(self):
+        for it in self.items:
+            try:
+                self.win.view.removeItem(it)
+            except Exception:
+                pass
+        self.items = []
+
+    def simulate(self):
+        if self.path is None and self.compute() is None:
+            return
+        st = core.ChamferStock(self.setup, self.path, safety=self.safe.value())
+        self.win.open_sim(st, "Fase an runder Tasche")
+
+    def save(self):
+        if self.compute() is None:
+            return
+        d = self.win.settings.value("eia_dir", "") or os.path.dirname(getattr(self.win, "model_path", "") or "")
+        fn, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Unterprogramm speichern",
+                                                      os.path.join(d, f"{self.prog.text().strip() or 'FASE'}.EIA"),
+                                                      "Mazak EIA (*.EIA);;NC-Programm (*.nc *.txt);;Alle Dateien (*)")
+        if not fn:
+            return
+        self.win.settings.setValue("eia_dir", os.path.dirname(fn))
+        with open(fn, "w", encoding="ascii", errors="replace", newline="") as fh:
+            fh.write(self.txt)
+        self.win.status.showMessage(f"Gespeichert: {fn}")
+
+    def closeEvent(self, ev):
+        self.clear_preview()
+        super().closeEvent(ev)
+
+
 class SimDialog(QtWidgets.QDialog):
     """Fräs-Vorführung: Fräser fährt die Bahn ab, das Restmaterial (bronze) verschwindet Stück für Stück."""
 
@@ -1410,7 +1621,11 @@ class SimDialog(QtWidgets.QDialog):
         Rt = st.Rt
         depth = float(getattr(st, "D", 0) or getattr(st, "Hmax", 0) or (st.rtop - st.rf if hasattr(st, "rtop") else 5))
         self.tools = []
-        for r in getattr(st, "radii", [Rt]):
+        if getattr(st, "tool_def", None):
+            V, F, C = core.tool_mesh_cone(*st.tool_def, L_total=40.0)
+            md = gl.MeshData(vertexes=V, faces=F, faceColors=C)
+            self.tools.append(gl.GLMeshItem(meshdata=md, smooth=False, shader="s3d_cut", glOptions="opaque"))
+        for r in ([] if getattr(st, "tool_def", None) else getattr(st, "radii", [Rt])):
             V, F, C = core.tool_mesh(r, depth + max(3.0, r), max(25.0, 4 * r))
             md = gl.MeshData(vertexes=V, faces=F, faceColors=C)
             self.tools.append(gl.GLMeshItem(meshdata=md, smooth=False, shader="s3d_cut", glOptions="opaque"))
@@ -1485,7 +1700,8 @@ class SimDialog(QtWidgets.QDialog):
         n = len(st.poses)
         self.bar.setValue(int(1000 * st.k / max(n - 1, 1)))
         blk = int(st.block[st.k]) if hasattr(st, "block") and len(st.block) > st.k else st.k
-        txt = f"Satz {blk} · {fmt(st.progress_text(), 1)} % ausgeräumt"
+        txt = (f"Satz {blk} · {fmt(st.progress_text(), 1)} % der Bahn" if getattr(st, "tool_def", None) else
+               f"Satz {blk} · {fmt(st.progress_text(), 1)} % ausgeräumt")
         if len(self.tools) > 1:
             txt = ("<b>Schlichten</b> · " if ti == 1 else "<b>Schruppen</b> · ") + txt
         if self.plane and getattr(self, "plan_info", ""):
@@ -5412,6 +5628,36 @@ class MainWindow(QtWidgets.QMainWindow):
         except Exception:
             return []
 
+    def open_chamfer(self):
+        if self.model is None:
+            return
+        mo, md = core.main_axis(self.model)
+        faces = set()
+        ef = core._edge_faces(self.model)
+        for e in self.sel:
+            if e.kind == "face":
+                faces.add(e.ref)
+            elif e.kind == "edge":
+                faces |= set(ef.get(e.ref, set()))
+        cand = []
+        for fi in faces:
+            s = self.model.faces[fi].surf
+            if isinstance(s, core.RevSurf) and s.kind == "CYLINDER" and abs(core.unit(s.d) @ md) < 0.2:
+                cand.append(fi)
+        if not cand:
+            QtWidgets.QMessageBox.information(self, APP_NAME, "Bitte zuerst die Wand oder die Oberkante einer runden "
+                                              "Tasche bzw. Bohrung auf dem Mantel anklicken.")
+            return
+        old = getattr(self, "_chamf_dlg", None)
+        if old is not None:
+            old.close()
+        try:
+            self._chamf_dlg = ChamferDialog(self, cand[0])
+        except ValueError as ex:
+            QtWidgets.QMessageBox.information(self, APP_NAME, str(ex))
+            return
+        self._chamf_dlg.show()
+
     def open_sim(self, stock, title, plane=False):
         old = getattr(self, "_sim_dlg", None)
         if old is not None:
@@ -6286,6 +6532,11 @@ class MainWindow(QtWidgets.QMainWindow):
         b.setToolTip("Vorher die Nut anklicken (Grund, gern mit Strg auch die Wände). Die Mittellinie wird als Z/C-Bahn "
                      "ausgegeben – G01 mit W/H inkrementell wie bei Mazak-Wendelnut-Programmen.")
         b.clicked.connect(self.open_groove)
+        l5.addWidget(b)
+        b = QtWidgets.QPushButton("Fase an runder Tasche (Kegelfräser) → DIN-ISO-Unterprogramm …")
+        b.setToolTip("Taschenwand oder Oberkante einer runden Tasche/Bohrung auf dem Mantel anklicken. Gleichmäßige Fase "
+                     "trotz geschwungener Kante: Bahn in X/Y/Z (C fest) oder X/Z/C (Y = 0), mit Kollisionsprüfung.")
+        b.clicked.connect(self.open_chamfer)
         l5.addWidget(b)
         b = QtWidgets.QPushButton("▶ Fräsen zeigen (Nut, Schlüsselfläche, Abflachung) …")
         b.setToolTip("Vorführung: Merkmal oben in der Tabelle oder im Bild wählen – ein Fräser räumt es "

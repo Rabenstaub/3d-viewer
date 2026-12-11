@@ -2293,6 +2293,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.a_wcs = reg("wcs", "Koordinatensystem", self.update_display, "K", checkable=True, checked=True, tb=tb)
         self.a_annot = reg("annot", "Annotationen", self._build_annotations, "O", checkable=True,
                            checked=True, tb=tb, tip="Annotationen (Gewinde) anzeigen")
+        reg("rim", "Oberkante wählen", lambda: self.select_rim(), "V", show_key=False)
         self.a_points = reg("points", "Punkte", self._points_toggled, "U", checkable=True, checked=True, tb=tb,
                             tip="Rote Punkte (Bohrungseintritt, Nut-Kontur P1 …) und blaue Kreismittelpunkte anzeigen "
                                 "und anklickbar machen")
@@ -3953,6 +3954,9 @@ class MainWindow(QtWidgets.QMainWindow):
         if getattr(self, "removed", None):
             ra = m.addAction(f"Radien/Fasen wiederherstellen ({len(self.removed)})", self.restore_fillets)
             ra.setShortcut(self.actions_reg["restore_fillet"][0].shortcut())
+        if any(e.kind in ("face", "edge") for e in self.sel):
+            ra = m.addAction("Oberkante (Rand) dieser Nut/Tasche wählen", self.select_rim)
+            ra.setShortcut(self.actions_reg["rim"][0].shortcut())
         if self.sel:
             m.addAction("C0° auf Auswahl legen", self.wcs_align_x)
         m.addAction("C0° um 180° drehen", lambda: self._wcs_op(lambda: self.wcs.rotate_z(180)))
@@ -5637,6 +5641,30 @@ class MainWindow(QtWidgets.QMainWindow):
         except Exception:
             return []
 
+    def select_rim(self):
+        """Gewählter Nutgrund (oder Wand/Kante) → alle Kanten oben am Mantel auf einmal wählen."""
+        if self.model is None:
+            return
+        ef = core._edge_faces(self.model)
+        seed = set()
+        for e in self.sel:
+            if e.kind == "face":
+                seed.add(e.ref)
+            elif e.kind == "edge":
+                seed |= set(ef.get(e.ref, set()))
+        if not seed:
+            self.status.showMessage("Erst den Grund (oder eine Wand) der Nut/Tasche anklicken, dann Oberkante wählen (V).")
+            return
+        rim, group = core.pocket_rim_edges(self.model, seed)
+        if not rim:
+            self.status.showMessage("Keine Oberkante gefunden – bitte eine Fläche der Nut/Tasche wählen.")
+            return
+        self.sel = [core.Entity(self.model, "edge", k) for k in rim]
+        self._refresh_selection()
+        L = sum(float(self.model.edges[k].length or 0.0) for k in rim)
+        self.status.showMessage(f"Oberkante gewählt: {len(rim)} Kanten, zusammen {fmt(L)} mm "
+                                f"({len(group)} Flächen gehören zur Nut/Tasche)")
+
     def open_chamfer(self):
         if self.model is None:
             return
@@ -6541,6 +6569,10 @@ class MainWindow(QtWidgets.QMainWindow):
         b.setToolTip("Vorher die Nut anklicken (Grund, gern mit Strg auch die Wände). Die Mittellinie wird als Z/C-Bahn "
                      "ausgegeben – G01 mit W/H inkrementell wie bei Mazak-Wendelnut-Programmen.")
         b.clicked.connect(self.open_groove)
+        l5.addWidget(b)
+        b = QtWidgets.QPushButton("Oberkante der gewählten Nut/Tasche markieren (V)")
+        b.setToolTip("Grund oder Wand einer Nut/Tasche anklicken – dann werden alle Kanten oben am Mantel auf einmal gewählt.")
+        b.clicked.connect(self.select_rim)
         l5.addWidget(b)
         b = QtWidgets.QPushButton("Fase an runder Tasche (Kegelfräser) → DIN-ISO-Unterprogramm …")
         b.setToolTip("Taschenwand oder Oberkante einer runden Tasche/Bohrung auf dem Mantel anklicken. Gleichmäßige Fase "

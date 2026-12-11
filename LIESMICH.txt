@@ -31,6 +31,7 @@ Neu in 3.5.0
   Neues Demo-Teil demo\Demo_Fasentasche.s3d.
   Gewählte Kanten deutlich sichtbar (breiter, mit weißem Rand). Kanten, die in der Datei nur mit
   Anfangs- und Endpunkt stehen (z. B. Bögen am Nutrand), werden aus dem Netz nachgebildet statt als Gerade.
+  Oberkante wählen (Taste V / Rechtsklick): Nutgrund anklicken → alle Kanten oben am Mantel auf einmal.
 
 Neu in 3.4.0
 ------------

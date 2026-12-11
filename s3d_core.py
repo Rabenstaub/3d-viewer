@@ -4826,3 +4826,39 @@ def pocket_chamfer_best(model, setup, width, D, d_tip, angle, mode="auto", step_
                                mode=axes)
     col = pocket_chamfer_collision(model, setup, path, tool_len, spacing=0.35)
     return path, col
+
+
+def pocket_rim_edges(model, seed_faces):
+    """Oberkante (Rand am Außenmantel) einer Nut/Tasche/Bohrung: von den gewählten Flächen über alle angrenzenden
+    Flächen wachsen, die keine Drehflächen sind (nicht koaxial zur Drehachse, keine Planfläche quer zur Achse),
+    dann die Kanten zwischen dieser Gruppe und den Drehflächen liefern."""
+    mo, md = main_axis(model)
+    ef = _edge_faces(model)
+    fe = {}
+    for e, fs in ef.items():
+        for f in fs:
+            fe.setdefault(f, []).append(e)
+
+    def lathe(i):
+        s = model.faces[i].surf
+        if isinstance(s, PlaneSurf):
+            return abs(abs(s.n @ md) - 1) < 1e-3
+        if isinstance(s, RevSurf):
+            d = unit(s.d)
+            if abs(abs(d @ md) - 1) > 1e-3:
+                return False
+            q = s.o - mo
+            return np.linalg.norm(q - (q @ md) * md) < 1e-3 * max(model.size, 1.0)
+        return False
+    group = {f for f in seed_faces if not lathe(f)}
+    todo = list(group)
+    while todo:
+        f = todo.pop()
+        for e in fe.get(f, []):
+            for g in ef.get(e, ()):
+                if g not in group and not lathe(g):
+                    group.add(g)
+                    todo.append(g)
+    rim = sorted({e for f in group for e in fe.get(f, []) if any(lathe(g) for g in ef.get(e, ()))},
+                 key=lambda k: str(k))
+    return rim, group

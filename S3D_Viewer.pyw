@@ -2799,7 +2799,9 @@ class MainWindow(QtWidgets.QMainWindow):
         for e in self.model.edges.values():
             if e.id in skip or len(e.points) < 2:
                 continue
-            if e.etype not in ("CIRCLE", "LINE") and not getattr(e, "_from_mesh", False):
+            # Freiform-Kanten (Bögen am Nutrand, Verschneidungen) sind wählbar, sobald ihr Verlauf bekannt ist –
+            # nur reine Anfang/Ende-Angaben (2 Punkte) würden eine falsche Gerade ergeben
+            if e.etype not in ("CIRCLE", "LINE") and not getattr(e, "_from_mesh", False) and len(e.points) < 3:
                 continue
             p = e.points
             a.append(p[:-1])
@@ -4339,7 +4341,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 ents.append(core.Entity(self.model, "face", fi))
         if self._rect_filter("edges"):
             for e in self.model.edges.values():
-                if e.etype not in ("CIRCLE", "LINE"):
+                if e.etype not in ("CIRCLE", "LINE") and not getattr(e, "_from_mesh", False) and len(e.points) < 3:
                     continue
                 S, ok = self.view.to_screen(e.points)
                 if (ok & (S[:, 0] >= x0) & (S[:, 0] <= x1) & (S[:, 1] >= y0) & (S[:, 1] <= y1)).all():

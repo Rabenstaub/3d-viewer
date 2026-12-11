@@ -1415,7 +1415,7 @@ class ChamferDialog(QtWidgets.QDialog):
         self.clear_preview()
         if path is None:
             return
-        it = gl.GLLinePlotItem(pos=path["points"], color=(0.95, 0.5, 0.0, 1.0), width=2.5, antialias=True,
+        it = gl.GLLinePlotItem(pos=core.chamfer_full_path(path)[0], color=(0.95, 0.5, 0.0, 1.0), width=2.5, antialias=True,
                                glOptions=GL_ONTOP)
         it.setDepthValue(20)
         self.items = [it]

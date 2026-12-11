@@ -28,6 +28,8 @@ Neu in 3.5.0
   Wendelnut: radial in X an- und abfahren (Eintauch-F, am Ende G00 U+ heraus), auch in der Simulation.
   Fase an runder Tasche auf dem Mantel (Kegelfräser): gleichmäßige Fase trotz geschwungener Kante,
   Bahn X/Y/Z (C fest) oder X/Z/C (Y = 0), Kollisionsprüfung des Fräsers, größter passender Ø.
+  Fase: Eintauchen in der Taschenmitte, An- und Abfahren im Halbkreis tangential zur Kontur (wie der
+  Mazak-Zyklus) – kein Eintauchen mehr direkt an der Kante.
   Fase an Tasche / Nut: auch Langlöcher/Längsnuten – die ganze Kontur (Bögen + Geraden) wird abgefahren;
   eine Fläche oder Kante der Nut anklicken genügt. Kollisionsprüfung deutlich schneller.
   Fase: Sicherheitsabstand Fräserspitze ↔ Taschengrund (Standard 0,5 mm), Fasenbreite oben am Mantel

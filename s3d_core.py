@@ -4600,6 +4600,7 @@ def pocket_chamfer_setup(model, faces):
         ang = np.arctan2(b - ov, a - ou)
         su["kind"] = "kreis"
         su["Rk"] = R
+        su["cc"] = (float(ou), float(ov))
     else:
         a0, b0 = 0.5 * (a.min() + a.max()), 0.5 * (b.min() + b.max())
         ang = np.arctan2(b - b0, a - a0)
@@ -4616,6 +4617,7 @@ def pocket_chamfer_setup(model, faces):
         cv = np.interp(st, sl, np.r_[pv, pv[0]])
         ou, ov = a0, b0
         su["kind"] = "kontur"
+        su["cc"] = (float(a0), float(b0))
     # Kantenhöhe: höchster Wandpunkt je Winkel
     ca = np.arctan2(cv - ov, cu - ou)
     nb = 720
@@ -4667,8 +4669,17 @@ def pocket_chamfer_path(setup, width, D=12.0, d_tip=0.5, angle=90.0, step_deg=2.
     if d_in > setup["rmin"] + 1e-6:
         raise ValueError("Tasche zu klein für diesen Fräser.")
     e = setup.get("Rk", setup["rmin"]) - d_in
+    # Start dort, wo die Bahn der Taschenmitte am nächsten ist (Langloch: Mitte einer Geraden) – von der Mitte
+    # aus wird im Halbkreis tangential angefahren
+    t0 = 0.0
+    if setup.get("kind") != "kreis":
+        tt_ = np.linspace(0, 2 * np.pi, 1440, endpoint=False)
+        B_, N_, _ = _cont(setup, tt_)
+        q_ = B_ - d_in * N_ - setup["c0"]
+        cu_, cv_ = setup.get("cc", (0.0, 0.0))
+        t0 = float(tt_[np.argmin(np.hypot(q_ @ setup["u"] - cu_, q_ @ setup["v"] - cv_))])
     k = np.arange(0.0, 360.0 + overlap_deg + 1e-9, step_deg)
-    ph = np.radians(k)
+    ph = np.radians(k) + t0
     Bc, Nc, hh = _cont(setup, ph)
     x_mid = hh - width / 2
     x_apex = x_mid - rho_c / ta
@@ -4700,7 +4711,63 @@ def pocket_chamfer_path(setup, width, D=12.0, d_tip=0.5, angle=90.0, step_deg=2.
     sin_t = np.sqrt(np.clip(1 - (out["axes"] @ n) ** 2, 0, 1))
     out["floor_gap"] = float(np.min((out["points"] - c0) @ n - (d_tip / 2) * sin_t - setup["floor"]))
     out["floor_clear"] = floor_clear
+    _chamfer_leads(setup, out, Nc)
     return out
+
+
+def _chamfer_leads(setup, path, Nc, step_deg=10.0):
+    """An- und Abfahren wie der Mazak-Zyklus: in der Taschenmitte auf Tiefe, im Halbkreis tangential an die Kontur,
+    am Ende im Halbkreis wieder nach innen. Halbkreis-Ø = Abstand Bahn ↔ Taschenmitte."""
+    c0, n, u, v, mo, md = setup["c0"], setup["n"], setup["u"], setup["v"], setup["mo"], setup["md"]
+    cu_, cv_ = setup.get("cc", (0.0, 0.0))
+    P = path["points"]
+    cz = path.get("mode") == "cz"
+
+    def inplane(x):
+        return x - (x @ n) * n
+
+    def axes_for(Q):
+        if not cz:
+            return np.repeat(n[None, :], len(Q), axis=0)
+        q = Q - mo
+        radial = q - np.outer(q @ md, md)
+        return radial / np.linalg.norm(radial, axis=1)[:, None]
+
+    S = P[0]
+    cen = c0 + cu_ * u + cv_ * v + ((S - c0) @ n) * n
+    a = inplane(S - cen)
+    d = float(np.linalg.norm(a))
+    a = a / d if d > 1e-9 else inplane(Nc[0]) / max(np.linalg.norm(inplane(Nc[0])), 1e-12)
+    b = inplane(P[1] - P[0])
+    b = b - (b @ a) * a
+    b = b / max(np.linalg.norm(b), 1e-12)
+    r = max(d / 2, 0.05)
+    th = np.radians(np.arange(-180.0, 0.0 + 1e-9, step_deg))
+    Cm = S - r * a
+    lead_in = Cm[None, :] + r * (np.cos(th)[:, None] * a[None, :] + np.sin(th)[:, None] * b[None, :])
+    E = P[-1]
+    ae = inplane(Nc[-1])
+    ae = ae / max(np.linalg.norm(ae), 1e-12)
+    be = inplane(P[-1] - P[-2])
+    be = be - (be @ ae) * ae
+    be = be / max(np.linalg.norm(be), 1e-12)
+    th = np.radians(np.arange(0.0, 180.0 + 1e-9, step_deg))
+    Cme = E - r * ae
+    lead_out = Cme[None, :] + r * (np.cos(th)[:, None] * ae[None, :] + np.sin(th)[:, None] * be[None, :])
+    lead_in[-1], lead_out[0] = S, E
+    path["lead_in"] = (lead_in, axes_for(lead_in))
+    path["lead_out"] = (lead_out, axes_for(lead_out))
+    path["lead_r"] = r
+
+
+def chamfer_full_path(path):
+    """Ganze Fräserbahn: Anfahr-Halbkreis + Kontur + Abfahr-Halbkreis (Punkte, Achsen, Anzahl Anfahrpunkte)."""
+    if "lead_in" not in path:
+        return path["points"], path["axes"], 0
+    (Pi, Ai), (Po, Ao) = path["lead_in"], path["lead_out"]
+    P = np.vstack([Pi[:-1], path["points"], Po[1:]])
+    A = np.vstack([Ai[:-1], path["axes"], Ao[1:]])
+    return P, A, len(Pi) - 1
 
 
 def _chamfer_depth(setup, P, A, ph, hh, D, d_tip, angle, width):
@@ -4801,7 +4868,7 @@ def pocket_chamfer_collision(model, setup, path, tool_len=40.0, spacing=0.35):
         return dict(clearance=2.0, face=None, point=None, hits=np.zeros((0, 3)))
     # nur Punkte, die der Fräser überhaupt erreichen kann (Hüllzylinder um die Bahn)
     n = setup["n"]
-    Pp, Ap = path["points"], path["axes"]
+    Pp, Ap, _ = chamfer_full_path(path)
     cen = Pp.mean(0)
     rad = float(np.max(np.linalg.norm((Pp - cen) - np.outer((Pp - cen) @ n, n), axis=1))) + D / 2 + tool_len * \
         float(np.max(np.linalg.norm(Ap - n[None, :], axis=1))) + 1.0
@@ -4879,7 +4946,8 @@ def pocket_chamfer_eia(model, wcs, setup, path, F=200.0, S=3000, safety=2.0, F_p
     C0 = math.degrees(math.atan2(n @ e2, n @ e1)) % 360
     cz = path.get("mode") == "cz"
     rows = []
-    for P in path["points"]:
+    Pfull, _, n_in = chamfer_full_path(path)
+    for P in Pfull:
         q = P - mo
         a = q @ md
         z = float(wcs.to_wcs(mo + a * md)[2])
@@ -4903,6 +4971,7 @@ def pocket_chamfer_eia(model, wcs, setup, path, F=200.0, S=3000, safety=2.0, F_p
         L = [head,
              "(Y0 - FUTTER DREHT: X = DURCHMESSER DER FRAESERSTIRN, Z AXIAL, C ABSOLUT, FRAESER RADIAL)",
              f"(FRAESER KIPPT GEGEN DIE TASCHENWAND BIS {path['tilt']:.1f} GRAD - X IST AUF GLEICHE FASENTIEFE GERECHNET)",
+             f"(EINTAUCHEN IN DER TASCHENMITTE, AN- UND ABFAHREN IM HALBKREIS R{path.get('lead_r', 0):.3f})",
              f"S{int(S)}",
              f"G00 X{f_(x_safe)} Y0 Z{f_(rows[0][2])} C{f_(rows[0][1])}",
              f"G01 X{f_(rows[0][0])} F{Fp:g}", f"F{F:g}"]
@@ -4914,6 +4983,7 @@ def pocket_chamfer_eia(model, wcs, setup, path, F=200.0, S=3000, safety=2.0, F_p
              (f"(KREIS UM DIE TASCHE R{path['e']:.3f} IN Y/Z" if setup.get("kind") == "kreis" else
               f"(KONTUR {path['d_in']:.3f} INNERHALB DER WAND IN Y/Z") +
              f" - X FOLGT DER KANTE {2 * setup['h_min']:.3f}..{2 * setup['h_max']:.3f})",
+             f"(EINTAUCHEN IN DER TASCHENMITTE, AN- UND ABFAHREN IM HALBKREIS R{path.get('lead_r', 0):.3f})",
              f"S{int(S)}",
              f"G00 X{f_(x_safe)} Y{f_(rows[0][1])} Z{f_(rows[0][2])}",
              f"G01 X{f_(rows[0][0])} F{Fp:g}", f"F{F:g}"]
@@ -4921,7 +4991,7 @@ def pocket_chamfer_eia(model, wcs, setup, path, F=200.0, S=3000, safety=2.0, F_p
             L.append(f"X{f_(x)} Y{f_(y)} Z{f_(z)}")
     L.append(f"G00 X{f_(x_safe)}")
     L.append("M99")
-    length = float(np.linalg.norm(np.diff(path["points"], axis=0), axis=1).sum())
+    length = float(np.linalg.norm(np.diff(Pfull, axis=0), axis=1).sum())
     return "\r\n".join(L) + "\r\n", dict(C=C0, blocks=len(rows), x_safe=x_safe, length=length, cz=cz,
                                          x_range=(min(r[0] for r in rows), max(r[0] for r in rows)),
                                          c_range=(min(r[1] for r in rows), max(r[1] for r in rows)) if cz else None)
@@ -4932,12 +5002,12 @@ class ChamferStock(_StockBase):
 
     def __init__(self, setup, path, safety=2.0):
         n = setup["n"]
-        P = path["points"]
-        a0, a1 = path["axes"][0], path["axes"][-1]
+        P, Afull, self.n_in = chamfer_full_path(path)
+        a0, a1 = Afull[0], Afull[-1]
         up = P[0] + (setup["h_max"] + safety - (P[0] - setup["c0"]) @ n) / max(abs(a0 @ n), 0.3) * a0
         up_end = P[-1] + (setup["h_max"] + safety - (P[-1] - setup["c0"]) @ n) / max(abs(a1 @ n), 0.3) * a1
         Ps = np.vstack([up, P, up_end])
-        Ax = np.vstack([path["axes"][:1], path["axes"], path["axes"][-1:]])
+        Ax = np.vstack([Afull[:1], Afull, Afull[-1:]])
         dense, self.block = _dense_poses(np.hstack([Ps, Ax]), 0.3)
         self.poses = dense
         self.tips = dense[:, :3]
@@ -4964,7 +5034,7 @@ class ChamferStock(_StockBase):
         """Fasenfläche, soweit der Fräser schon vorbei ist (Bahnpunkt = block - 1 wegen der Anfahrpose)."""
         if self.band is None:
             return np.zeros((3, 3)), np.zeros((0, 3), int)
-        upto = int(min(max(self.block[self.k] - 1, 0), len(self.band) - 1))
+        upto = int(min(max(self.block[self.k] - 1 - self.n_in, 0), len(self.band) - 1))
         if upto < 1:
             return np.zeros((3, 3)), np.zeros((0, 3), int)
         G = self.band[:upto + 1]

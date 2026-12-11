@@ -337,10 +337,10 @@ tatsächliche Abstand der Spitze zum Grund.</p>
 „Fasenbreite oben am Mantel min … max“ im Fenster – bei der gewölbten Oberfläche ist sie nicht überall gleich. Bei
 <b>▶ Fräsen zeigen</b> entsteht die Fase hell türkis an der Kante, so weit der Fräser schon gefahren ist; so sieht man vorher,
 wie das Teil am Ende aussieht.</p>
-<p>Das Programm startet über dem Startpunkt auf Sicherheitsabstand, taucht in X ein, fährt den Kreis mit Überlappung und
-fährt mit G00 in X heraus; X ist der Durchmesser der Fräserstirn. Im Ordner <i>demo</i> liegt
-<i>Demo_Fasentasche.s3d</i>: Tasche Ø16 auf Ø40, 1 mm neben einem Bund Ø60 – dort passt ein Ø12 nicht, mit Y/Z bis Ø5,5,
-mit C/Z bis Ø8,5.</p>
+<p><b>An- und Abfahren wie beim Mazak-Zyklus:</b> Der Fräser fährt über der <b>Taschenmitte</b> auf Sicherheitsabstand,
+taucht dort in X auf Tiefe ein (Eintauch-Vorschub) und fährt im <b>Halbkreis tangential</b> an die Kontur – also sanft ins
+Material, ohne Marke an der Kante. Nach der Kontur (plus Überlappung) geht es ebenso im Halbkreis wieder nach innen, dann in X
+heraus. Beim Langloch liegt der Start in der Mitte einer Geraden. Der Halbkreis-Radius steht im Programmkopf.</p>
 <div class="achtung">Geprüft wird nur gegen das Bauteil, nicht gegen Futter, Werkzeughalter oder Maschine.
 Vorzeichen von C und Y an der Maschine prüfen – erst in der Luft testen.</div>
 

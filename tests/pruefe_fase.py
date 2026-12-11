@@ -1,5 +1,6 @@
 """Prüft die Fase an der runden Tasche (Demo_Fasentasche): gleichmäßige Tiefe in beiden Achsvarianten,
 Kollision mit dem Bund bei Ø12, keine bei Ø5, Programmkopf/-ende."""
+import numpy as np
 import sys, os
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -65,5 +66,16 @@ for axes in ("yz", "cz"):
         fehler.append(f"Nut {axes}: nicht die ganze Kontur")
     if col["clearance"] < 0:
         fehler.append(f"Nut {axes}: falsche Kollision")
+# Anfahren: Start in der Taschenmitte, Halbkreis tangential an die Kontur
+for name_, mm_, ss_ in (("Tasche", m, su), ("Nut", mw, sw)):
+    p, _ = c.pocket_chamfer_best(mm_, ss_, 0.2, 5.0, 0.5, 90.0, axes="yz")
+    Pi = p["lead_in"][0]
+    q = Pi[0] - ss_["c0"]
+    off = np.hypot(q @ ss_["u"] - ss_["cc"][0], q @ ss_["v"] - ss_["cc"][1])
+    t_in = (Pi[-1] - Pi[-2]) / np.linalg.norm(Pi[-1] - Pi[-2])
+    t_k = (p["points"][1] - p["points"][0]) / np.linalg.norm(p["points"][1] - p["points"][0])
+    print(f"{name_}: Start {off:.4f} neben der Mitte, Halbkreis R{p['lead_r']:.3f}, Übergang {np.degrees(np.arccos(np.clip(t_in @ t_k, -1, 1))):.1f}°")
+    if off > 1e-3 or np.degrees(np.arccos(np.clip(t_in @ t_k, -1, 1))) > 12:
+        fehler.append(f"{name_}: Anfahren nicht aus der Mitte/tangential")
 print("Abweichungen:", len(fehler), *fehler)
 sys.exit(1 if fehler else 0)

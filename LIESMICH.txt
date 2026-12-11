@@ -29,6 +29,8 @@ Neu in 3.5.0
   Fase an runder Tasche auf dem Mantel (Kegelfräser): gleichmäßige Fase trotz geschwungener Kante,
   Bahn X/Y/Z (C fest) oder X/Z/C (Y = 0), Kollisionsprüfung des Fräsers, größter passender Ø.
   Neues Demo-Teil demo\Demo_Fasentasche.s3d.
+  Gewählte Kanten deutlich sichtbar (breiter, mit weißem Rand). Kanten, die in der Datei nur mit
+  Anfangs- und Endpunkt stehen (z. B. Bögen am Nutrand), werden aus dem Netz nachgebildet statt als Gerade.
 
 Neu in 3.4.0
 ------------

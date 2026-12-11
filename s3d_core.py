@@ -423,12 +423,93 @@ def parse_s3d(path):
             f.surf = fit_surface(f, m.axes.get(f.axis_id), m.size)
         except Exception:
             f.surf = None
+    try:
+        _refine_sparse_edges(m)
+    except Exception:
+        pass
     return m
 
 
-# ---------------------------------------------------------------------------
-# Verfeinerung (rissfrei: Entscheidung pro Kante, neue Punkte auf exakter Geometrie)
-# ---------------------------------------------------------------------------
+def _refine_sparse_edges(m):
+    """Kanten, die in der Datei nur mit Anfangs- und Endpunkt stehen (Freiform, Bögen ohne Stützpunkte), aus dem Netz
+    der beiden angrenzenden Flächen nachbilden – sonst würden sie als gerade Linie gezeichnet und gewählt."""
+    ef = {}
+    for i, f in enumerate(m.faces):
+        for e in f.edges:
+            ef.setdefault(e, []).append(i)
+    cache = {}
+
+    def verts(i):
+        if i not in cache:
+            V = np.unique(np.round(m.faces[i].triangles.reshape(-1, 3), 4), axis=0)
+            cache[i] = V
+        return cache[i]
+    for eid, e in m.edges.items():
+        P = e.points
+        if P is None or len(P) > 2 or e.length is None:
+            continue
+        chord = float(np.linalg.norm(P[-1] - P[0])) if len(P) == 2 else 0.0
+        if e.length <= chord * 1.002 + 1e-6:
+            continue                                   # wirklich gerade
+        fs = ef.get(eid, [])
+        if len(fs) < 2:
+            continue
+        A, B = verts(fs[0]), verts(fs[1])
+        if len(A) > len(B):
+            A, B = B, A
+        # gemeinsame Ecken: nur in der Nähe der Kante suchen (Kugel um die Sehne bzw. um den Anfangspunkt)
+        mid, rad = (0.5 * (P[0] + P[-1]), 0.5 * e.length + 1e-3) if chord > 1e-6 else (P[0], e.length + 1e-3)
+        A = A[np.linalg.norm(A - mid, axis=1) <= rad]
+        B = B[np.linalg.norm(B - mid, axis=1) <= rad]
+        if not len(A) or not len(B):
+            continue
+        dt = np.dtype((np.void, A.dtype.itemsize * 3))
+        common = np.intersect1d(np.ascontiguousarray(A).view(dt), np.ascontiguousarray(B).view(dt)).view(A.dtype).reshape(-1, 3)
+        if len(common) < 2:
+            continue
+        end = P[-1]
+        known_end = chord > 1e-6
+        if len(common) > 2:
+            dd = np.linalg.norm(common[:, None, :] - common[None, :, :], axis=2) if len(common) < 3000 else None
+            if dd is not None:
+                np.fill_diagonal(dd, np.inf)
+                gap = 3.0 * float(np.median(dd.min(axis=1))) + 1e-6
+            else:
+                gap = 0.05 * e.length + 1e-6
+        else:
+            gap = e.length * 1.01 + 1e-6
+        used = np.zeros(len(common), bool)
+
+        def walk(cur, stop_at_end):
+            out, L = [], 0.0
+            while True:
+                free = np.nonzero(~used)[0]
+                if not len(free):
+                    break
+                d = np.linalg.norm(common[free] - common[cur], axis=1)
+                k = int(np.argmin(d))
+                if d[k] > gap or (stop_at_end and np.linalg.norm(common[cur] - end) < 1e-3) or L > 1.3 * e.length:
+                    break
+                cur = int(free[k])
+                used[cur] = True
+                out.append(cur)
+                L += float(d[k])
+            return out
+        c0 = int(np.argmin(np.linalg.norm(common - P[0], axis=1)))
+        used[c0] = True
+        fwd = walk(c0, known_end)
+        back = [] if known_end else walk(c0, False)          # Anfang unbekannt: auch in die andere Richtung
+        order = back[::-1] + [c0] + fwd
+        Q = common[order]
+        L = float(np.linalg.norm(np.diff(Q, axis=0), axis=1).sum())
+        step = float(np.median(np.linalg.norm(np.diff(Q, axis=0), axis=1))) if len(Q) > 2 else 0.0
+        if not known_end and len(Q) > 3 and np.linalg.norm(Q[-1] - Q[0]) < 3 * step + 1e-6 and \
+                L + np.linalg.norm(Q[-1] - Q[0]) <= 1.25 * e.length:
+            Q = np.vstack([Q, Q[:1]])                       # geschlossener Ring
+            L += float(np.linalg.norm(Q[-1] - Q[-2]))
+        if not (0.8 * e.length <= L <= 1.25 * e.length):
+            continue
+        e.points = Q.astype(float)
 
 def _project_multi(P, surfs, iters=8):
     """Punkte auf den Schnitt mehrerer Flächen projizieren (alternierend)."""

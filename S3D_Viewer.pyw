@@ -3002,9 +3002,15 @@ class MainWindow(QtWidgets.QMainWindow):
         self.view.addItem(self.edge_item)
         self.view.addItem(self.sil_item)
 
+        # gewählte Kanten: breite weiße „Unterlage“ + farbige Linie darüber – hebt sich auf jeder Fläche ab
+        self.sel_halo = gl.GLLinePlotItem(pos=np.zeros((0, 3)), mode="lines", color=(1.0, 1.0, 1.0, 0.95),
+                                          width=9, antialias=True, glOptions=GL_ONTOP)
+        self.sel_halo.setDepthValue(9)
+        self.view.addItem(self.sel_halo)
         self.sel_edges = gl.GLLinePlotItem(pos=np.zeros((0, 3)), mode="lines",
-                                           color=tuple(SEL_COLOR), width=4, antialias=True,
+                                           color=tuple(SEL_COLOR), width=5, antialias=True,
                                            glOptions=GL_ONTOP)
+        self.sel_edges.setDepthValue(10)
         self.view.addItem(self.sel_edges)
         self.sel_pts = gl.GLScatterPlotItem(pos=np.zeros((0, 3)), size=11, color=(0.9, 0.1, 0.1, 1),
                                             pxMode=True)
@@ -3429,7 +3435,8 @@ class MainWindow(QtWidgets.QMainWindow):
         MEAS_COLOR = self._rgba(o["dim_color"])
         if self.model is not None and self.mesh is not None:
             self.edge_item.setData(width=max(1.0, 1.5 * float(o["line_width"])))
-            self.sel_edges.setData(color=tuple(SEL_COLOR), width=max(2.0, 2.0 * float(o["hl_width"])))
+            self.sel_edges.setData(color=tuple(SEL_COLOR), width=max(3.0, 2.5 * float(o["hl_width"])))
+            self.sel_halo.setData(width=max(6.0, 2.5 * float(o["hl_width"]) + 4.0))
             self.update_display()
             self.on_nocolor()
             self._build_annotations()
@@ -5160,7 +5167,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.meshdata._vertexNormals = self.normals
         self.mesh.meshDataChanged()
         self._build_glass_highlight()
-        self.sel_edges.setData(pos=np.concatenate(edge_pts) if edge_pts else np.zeros((0, 3)))
+        ep = np.concatenate(edge_pts) if edge_pts else np.zeros((0, 3))
+        self.sel_edges.setData(pos=ep)
+        self.sel_halo.setData(pos=ep)
         self.sel_pts.setData(pos=np.array(pts) if pts else np.zeros((0, 3)))
         self._clear_overlay()
         if self.annot_types.get("only_selected"):

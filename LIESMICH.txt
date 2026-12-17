@@ -40,6 +40,14 @@ Neu in 3.5.0
   Gebogene Kanten (Freiform, z. B. Bögen am Nutrand) lassen sich jetzt anklicken und zeigen beim
   Darüberfahren die blaue Linie – vorher ging das nur bei Geraden und Kreisen.
   Oberkante wählen (Taste V / Rechtsklick): Nutgrund anklicken → alle Kanten oben am Mantel auf einmal.
+  Knopf „❓ Hilfe“ oben rechts öffnet das Handbuch (wie F1).
+  Sprachen: Fahne neben dem i zeigt die aktuelle Sprache – anklicken, Fahne wählen, Programm startet
+  in der Sprache neu. Deutsch, Englisch, Italienisch, Portugiesisch (Brasilien), Chinesisch, Hindi –
+  Oberfläche und Handbuch (hilfe\handbuch_<code>.html).
+  Sprachdateien als JSON im Ordner „sprachen“; eigener Editor (Fahne → „Sprachen bearbeiten …“):
+  Texte ändern, fehlende anzeigen, neue Sprache anlegen. Änderungen landen im Benutzerordner
+  (%APPDATA%\3D Viewer\sprachen) und überschreiben die mitgelieferten Texte.
+  tools\sprachen_extrahieren.py sammelt neue deutsche Texte aus dem Quellcode in sprachen\de.json.
 
 Neu in 3.4.0
 ------------

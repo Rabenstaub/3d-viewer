@@ -17,9 +17,9 @@ echo === Versionsinfo erzeugen ===
 
 echo === EXE bauen ===
 "%PY%" -m PyInstaller --noconfirm --clean --onefile --windowed --name %NAME% ^
-  --icon S3D_Viewer.ico --add-data "S3D_Viewer.ico;." --add-data "hilfe\handbuch.html;hilfe" --add-data "hilfe\bilder;hilfe\bilder" ^
+  --icon S3D_Viewer.ico --add-data "S3D_Viewer.ico;." --add-data "hilfe\handbuch*.html;hilfe" --add-data "sprachen;sprachen" --add-data "hilfe\bilder;hilfe\bilder" ^
   --version-file version_info.txt ^
-  --hidden-import s3d_core --collect-submodules pyqtgraph.opengl ^
+  --hidden-import s3d_core --hidden-import i18n --collect-submodules pyqtgraph.opengl ^
   --hidden-import OpenGL.platform.win32 --hidden-import OpenGL.arrays.numpymodule ^
   --exclude-module tkinter --exclude-module matplotlib --exclude-module scipy ^
   --exclude-module cupy --exclude-module numba --exclude-module torch --exclude-module bitsandbytes ^

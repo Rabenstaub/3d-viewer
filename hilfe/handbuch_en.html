@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>3D Viewer – Manual</title>
+<style>
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; color: #1e2530; background: #ffffff; max-width: 980px; margin: 0 auto; padding: 8px 18px; line-height: 1.45; }
+h1 { color: #1d4fb8; font-size: 20pt; margin: 6px 0 4px 0; }
+h2 { color: #1d4fb8; font-size: 15pt; margin: 26px 0 6px 0; border-bottom: 2px solid #c9d6ef; padding-bottom: 3px; }
+h3 { color: #24324a; font-size: 12pt; margin: 16px 0 4px 0; }
+p { margin: 4px 0 8px 0; }
+table { border-collapse: collapse; margin: 6px 0 10px 0; }
+td, th { border: 1px solid #c9d1de; padding: 4px 8px; vertical-align: top; }
+th { background: #e8eef9; text-align: left; }
+.tipp { background: #eef6ee; border-left: 4px solid #1a8a3a; padding: 6px 10px; margin: 8px 0; }
+.achtung { background: #fff3e6; border-left: 4px solid #e07800; padding: 6px 10px; margin: 8px 0; }
+.bild { margin: 8px 0 4px 0; }
+.unter { color: #6b7890; font-size: 9pt; margin-top: 0; }
+.toc a { text-decoration: none; color: #1d4fb8; }
+kbd { background: #f1f3f7; border: 1px solid #b9c2d0; border-radius: 3px; padding: 0 4px; font-family: Consolas, monospace; }
+</style>
+</head>
+<body>
+
+<a name="start"></a>
+<h1>3D Viewer – Manual</h1>
+<p>The 3D Viewer opens <b>.s3d files</b> (3D export from CAD) and reads everything you need for process planning on lathes
+and turn-mill centres: diameters, lengths, radii, tapers, grooves, holes with the entry point for the machine, threads,
+slots and wrench flats.</p>
+<div class="achtung"><b>Important:</b> tolerances, fits and surface finish are not contained in the 3D file.
+The valid drawing always applies for production – the viewer helps with reading and checking.</div>
+<p class="unter">The screenshots in this manual show the German user interface; the buttons are in the same places.</p>
+
+<h3>Contents</h3>
+<table class="toc">
+<tr><td><a href="#erste">1 Getting started</a></td><td><a href="#bohrungen">9 Holes, countersink, drill point</a></td></tr>
+<tr><td><a href="#ansicht">2 View and display</a></td><td><a href="#eintritt">10 Entry point (red point)</a></td></tr>
+<tr><td><a href="#messen">3 Selecting and measuring</a></td><td><a href="#ausmittig">11 Off-centre holes (Y)</a></td></tr>
+<tr><td><a href="#nullpunkt">4 Zero point and coordinates</a></td><td><a href="#bohrbild">12 Hole pattern (bolt circle, C angle)</a></td></tr>
+<tr><td><a href="#massliste">5 Turned part: dimension list</a></td><td><a href="#gewinde">13 Threads</a></td></tr>
+<tr><td><a href="#kontur">6 Turned part: contour, DXF, G-code</a></td><td><a href="#fraesen">14 Milling: slot, wrench flat</a></td></tr>
+<tr><td><a href="#radius">7 Radii, tapers, sharp corner</a></td><td><a href="#werkzeug">15 Tool: which insert fits?</a></td></tr>
+<tr><td><a href="#einstich">8 Grooves and undercuts</a></td><td><a href="#fragen">16 FAQ · 17 All keys</a></td></tr>
+</table>
+
+<a name="erste"></a>
+<h2>1 Getting started</h2>
+<p><b>Open a file:</b> button <b>Open</b> (<kbd>Ctrl</kbd>+<kbd>O</kbd>) or simply drag the .s3d file into the window.
+For trying things out, the <b>demo</b> folder contains freely invented parts such as <b>Demo_Welle.s3d</b> and <b>Demo_Indexbolzen.s3d</b>.</p>
+<p class="bild"><img src="bilder/uebersicht.png" width="820"></p>
+<p class="unter">At the top the buttons, on the left the data of the part (model, parameters, features, faces), in the middle the 3D view,
+on the right the analysis (measuring, zero point, holes, threads, turned part).</p>
+<table>
+<tr><th>What?</th><th>How</th></tr>
+<tr><td>Rotate the part</td><td>hold the left mouse button and drag (finer with <kbd>Ctrl</kbd>)</td></tr>
+<tr><td>Pan</td><td>drag with the right mouse button</td></tr>
+<tr><td>Zoom</td><td>mouse wheel (finer with <kbd>Shift</kbd>, towards the pointer with <kbd>Ctrl</kbd>) or drag with the middle mouse button</td></tr>
+<tr><td>Rotate about the longitudinal axis</td><td><kbd>Alt</kbd> + mouse wheel (5° per notch)</td></tr>
+<tr><td>Points on/off (red points, blue circle centres)</td><td><kbd>U</kbd> or button “Points”</td></tr>
+<tr><td>Select the whole top edge of a slot/pocket (click floor or wall first)</td><td><kbd>V</kbd> · right click “Select the top edge (rim) of this groove/pocket” · button under Turned part → Milling</td></tr>
+<tr><td>Larger/smaller user interface</td><td><kbd>AltGr</kbd> + mouse wheel</td></tr>
+<tr><td>Larger/smaller text only in the window under the mouse (analysis, data, detail views, “Show milling”, ring pocket, helical groove, options …)</td><td><kbd>Ctrl</kbd> + mouse wheel · back to 100 %: <kbd>Ctrl</kbd> + wheel click</td></tr>
+<tr><td>Set pivot</td><td>double click on the part</td></tr>
+<tr><td>Show the whole part</td><td>button <b>Fit window</b></td></tr>
+<tr><td>Menu with all functions</td><td>right click (without dragging) into the 3D view</td></tr>
+<tr><td>Reset everything</td><td>button <b>Reset</b></td></tr>
+<tr><td>Change the language</td><td>flag button at the top right next to <b>i</b> – the program restarts in the chosen language</td></tr>
+</table>
+<div class="tipp"><b>Manual next to the viewer:</b> the manual window (<kbd>F1</kbd> or the <b>Help</b> button) is a separate window. You can
+leave it open, drag it to a second screen and keep it above the viewer with <b>📌 Always on top</b> – so you can read
+and try things out at the same time. The program remembers size, position and the pin.</div>
+
+<a name="ansicht"></a>
+<h2>2 View and display</h2>
+<table>
+<tr><th>Button</th><th>Effect</th></tr>
+<tr><td><b>Iso, Front, Back, Top, Bottom, Left, Right</b></td><td>Standard viewing directions. <b>Normal to</b> = look perpendicular to the selected face.</td></tr>
+<tr><td><b>Section</b> (<kbd>S</kbd>)</td><td>Longitudinal section → cross section → off. Move with <kbd>Shift</kbd>+mouse wheel or arrow keys, tilt with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+mouse wheel.</td></tr>
+<tr><td><b>Transparent</b> (<kbd>G</kbd>)</td><td>Glass view: holes and channels inside become visible. Points cannot be clicked in this mode.</td></tr>
+<tr><td><b>Wireframe</b></td><td>edges only (line view) – clicks select corner points and edges.</td></tr>
+<tr><td><b>Colour threads</b></td><td>area with thread green, core hole without thread orange.</td></tr>
+<tr><td><b>Ignore colours</b> (<kbd>Y</kbd>)</td><td>uniform grey instead of CAD colours.</td></tr>
+<tr><td><b>Box</b></td><td>outer dimensions / blank size as a box.</td></tr>
+<tr><td><b>Annotations</b> (<kbd>O</kbd>)</td><td>thread notes and red entry points on/off. Right click → “Show annotations by type” for individual kinds.</td></tr>
+<tr><td><b>Hole pattern</b> (<kbd>Ctrl</kbd>+<kbd>B</kbd>)</td><td>bolt circles and angles of all holes.</td></tr>
+<tr><td><b>Left / right panel</b></td><td>show and hide the side panels.</td></tr>
+<tr><td><b>Full screen</b> (<kbd>F11</kbd>)</td><td>only the 3D view over the whole screen – without toolbars and side panels. <kbd>F11</kbd> again (or <kbd>Esc</kbd> if nothing is selected) restores everything.</td></tr>
+<tr><td><b>Screen clip</b> (<kbd>Print</kbd>)</td><td>freezes the window – drag a frame with the mouse (click without dragging = whole window, <kbd>Esc</kbd> = cancel). The picture is then on the <b>clipboard</b> (e.g. paste it into Teams or an e-mail with <kbd>Ctrl</kbd>+<kbd>V</kbd>). The viewer then asks whether to save it as PNG/JPG as well.</td></tr>
+<tr><td><b>Quality</b></td><td>how finely rounded shapes are displayed (measured values are always calculated exactly).</td></tr>
+<tr><td><b>Lock axis</b> / <b>Z rotation</b></td><td>rotate about one axis only – handy for long shafts.</td></tr>
+</table>
+
+<a name="messen"></a>
+<h2>3 Selecting and measuring</h2>
+<table>
+<tr><th>Action</th><th>Result</th></tr>
+<tr><td>Click on a face or edge</td><td>turns red; information on the right under <b>Selection / Measuring</b>: type, Ø, radius, taper angle … Click again = deselect.</td></tr>
+<tr><td><kbd>Ctrl</kbd> + click</td><td>select several elements</td></tr>
+<tr><td><kbd>Shift</kbd> + click</td><td>select any point on the face</td></tr>
+<tr><td>Two elements selected</td><td>automatic <b>measurement</b>: distance, wall thickness, axis distance, angle, dX/dY/dZ in the zero point</td></tr>
+<tr><td><kbd>Alt</kbd> + drag a rectangle</td><td>select several elements at once</td></tr>
+</table>
+<div class="tipp"><b>Tip:</b> a face that cannot be clicked because it is hidden: switch on <b>Section</b> or <b>Transparent</b>,
+or click it in the list on the left under <b>Faces</b>.</div>
+
+<a name="nullpunkt"></a>
+<h2>4 Zero point and coordinates on the lathe</h2>
+<p class="bild"><img src="bilder/d_koordinaten.png" width="820"></p>
+<p>When a file is opened, the viewer sets the zero point for the lathe automatically: <b>Z</b> lies on the longitudinal axis,
+<b>X</b> points outwards and is given as a <b>diameter</b>. <b>C0°</b> is the direction of +X.</p>
+<table>
+<tr><th>I want to …</th><th>How</th></tr>
+<tr><td>put Z0 on another plane face</td><td>click the face → tab <b>Zero point</b> → <b>Zero point from selection</b></td></tr>
+<tr><td>zero point in a bolt circle centre, circle centre, point …</td><td>select suitable elements → <b>Zero point from selection</b> (examples are shown in the tab)</td></tr>
+<tr><td>put C0° on a specific hole</td><td>click the hole → tab Zero point or right click → <b>Set C0° to selection</b></td></tr>
+<tr><td>rotate C0°</td><td><b>Rotate C0° by 180°</b> or <b>Rotate C0° by angle …</b></td></tr>
+<tr><td>reverse Z / shift the zero point</td><td><b>Reverse Z</b> / <b>Shift …</b></td></tr>
+<tr><td>go back to the default</td><td>at the top of the tab <b>↺ Reset all zero point values</b> – as right after opening (Z = length, X = Ø, C0°). Same effect: <b>Lathe (Z = length)</b></td></tr>
+</table>
+<div class="achtung"><b>Signs:</b> in the viewer Z points from Z0 into the part (positive). If the material lies in the minus range on your machine,
+Z 4.699 becomes Z−4.699 on the machine. The same applies to the direction of B and C – check once on the machine.</div>
+
+<a name="massliste"></a>
+<h2>5 Turned part: dimension list</h2>
+<p>On the right <b>Turned part → Dimension list</b>: all diameters, plane faces, chamfers, tapers and radii with Z position – sorted, filterable
+(“Show”) and can be saved as CSV. Click a row = the face is shown in the view.</p>
+<p class="bild"><img src="bilder/d_massliste.png" width="760"></p>
+<p><b>from left / from right</b> = distance from the face at the smallest or largest Z – as it is usually dimensioned in the drawing.</p>
+
+<a name="kontur"></a>
+<h2>6 Turned part: contour, DXF and G-code</h2>
+<p class="bild"><img src="bilder/kontur.png" width="820"></p>
+<p><b>Turned part → Contour</b> shows the outer or inner contour as a list of elements: end point Z and X, for radii R, centre and
+direction (G2/G3). “in view” draws the contour into the 3D view, “reverse” changes the direction.</p>
+<table>
+<tr><th>Setting</th><th>Meaning</th></tr>
+<tr><td>Control</td><td>ISO/DIN (Fanuc, Mazak EIA, DMG MORI, DIN PLUS – arc with R) or Siemens 840D (CR=)</td></tr>
+<tr><td>X as radius</td><td>for controls that program X as a radius</td></tr>
+<tr><td>Tool in front of the turning centre</td><td>swaps G2/G3 (e.g. flat bed, turret in front)</td></tr>
+<tr><td>Save as CSV / DXF / G-code</td><td>point list, drawing (layers AUSSEN, INNEN, ACHSE) or contour program (geometry only, without technology)</td></tr>
+</table>
+<div class="achtung">The G-code produced is pure contour (G0/G1/G2/G3) – you add tool, speed, feed and tool nose radius compensation
+yourself. Always check it in the simulation before the first run.</div>
+
+<a name="radius"></a>
+<h2>7 Radii, tapers and sharp corner</h2>
+<h3>Radius centre</h3>
+<p class="bild"><img src="bilder/d_radius.png" width="720"></p>
+<p>Click a radius: <b>R</b>, the centre <b>M</b> with <b>Z</b> and <b>X (Ø)</b> as well as start and end of the arc appear on the part.
+<b>Sharp corner:</b> click a radius or chamfer → right click → <b>Delete radius/chamfer (sharp corner)</b>. The viewer then shows the imaginary
+corner with exact Z and Ø (e.g. for dimensioning without radius). <b>Restore radii/chamfers</b> (right click) brings them back.</p>
+<h3>Standard tapers</h3>
+<p class="bild"><img src="bilder/d_kegel.png" width="760"></p>
+<p>For tapers the dimension list and contour (Info column) show: half angle α/2, cone angle α, <b>D</b>, <b>d</b>, <b>L</b> and for
+slender tapers the ratio <b>1:x</b>. If the taper matches a standard, it is named: Morse taper MK0–MK6, metric
+taper 1:20, steep taper 7:24 (SK/ISO/BT), HSK 1:10, taper pin 1:50, 1:30, 1:16, 1:5, 1:3.</p>
+
+<a name="einstich"></a>
+<h2>8 Grooves and undercuts</h2>
+<p class="bild"><img src="bilder/d_einstich.png" width="800"></p>
+<p><b>Turned part → Grooves</b> lists every recess in the contour: Z from/to, <b>width</b>, <b>depth</b>, at which Ø,
+floor Ø and radii in the floor. <b>Groove</b> = between two points of equal height; <b>undercut</b> = directly at a shoulder.
+If an undercut has a floor radius and a 15° flank, “similar to DIN 509 form E/F” is shown – please compare the dimensions with the standard.
+Internal grooves are found as well.</p>
+<p class="bild"><img src="bilder/einstiche.png" width="820"></p>
+
+<a name="bohrungen"></a>
+<h2>9 Holes, countersink and drill point</h2>
+<p>On the right under <b>Holes</b> every hole is listed with all values. Click a row = show the hole in the view.</p>
+<table>
+<tr><th>Column</th><th>Meaning</th></tr>
+<tr><td>Ø, thread, thread depth, core hole depth</td><td>diameter or thread with thread depth and core hole depth</td></tr>
+<tr><td>X, Y, Z / I, J, K</td><td>entry point and drilling direction in the zero point (Cartesian)</td></tr>
+<tr><td>Depth, type</td><td>depth from the entry, through hole or blind hole</td></tr>
+<tr><td>Angle°, dist. centre</td><td>position on the circumference and bolt circle radius</td></tr>
+<tr><td><b>Mach. X Ø, Mach. Y, Mach. Z, C°, B° from top, B° to axis, entry angle°, depth to X0</b></td><td>values for the turn-mill centre: approach and drill like this (see chapters 10 and 11)</td></tr>
+<tr><td><b>Countersink/step</b></td><td>countersink Ø, countersink angle and depth – or a step (counterbore with cylinder)</td></tr>
+<tr><td><b>Tip</b></td><td>angle and length of the drill point (e.g. 118° L 1.502), otherwise “through” or “flat”</td></tr>
+<tr><td><b>Depth full Ø</b></td><td>how far the full diameter reaches (total depth without point)</td></tr>
+</table>
+<p class="bild"><img src="bilder/d_senkung.png" width="720"></p>
+<p class="bild"><img src="bilder/bohrungen.png" width="820"></p>
+
+<a name="eintritt"></a>
+<h2>10 Entry point of inclined and radial holes (red point)</h2>
+<p>For every hole that is not in the longitudinal direction there is a <b>red point</b> exactly where the <b>hole axis</b> meets
+the <b>surface</b> – also if the face is inclined (taper), round (shell, radius) or flat. That is the point the
+machine needs as the start of the hole.</p>
+<p class="bild"><img src="bilder/d_eintritt.png" width="820"></p>
+<p><b>How:</b> annotations on (<kbd>O</kbd>), transparent off, rotate so that you look into the hole, and <b>click the red
+point</b>. At the point you see:</p>
+<table>
+<tr><td><b>X</b></td><td>diameter value of the entry point</td></tr>
+<tr><td><b>Y</b></td><td>only for off-centre holes: offset from the centre</td></tr>
+<tr><td><b>Z</b></td><td>position on the longitudinal axis from Z0</td></tr>
+<tr><td><b>C</b></td><td>angle on the circumference (the tool comes from this direction)</td></tr>
+<tr><td><b>B</b></td><td>inclination of the hole, in two ways: <b>from top</b> (drill vertical from above = 0°, as with the B axis on a turn-mill centre) and <b>to the longitudinal axis</b> (radial = 90°). Both add up to 90°. Example: hole perpendicular to a 30° flank = B 30° from top = 60° to the axis.</td></tr>
+<tr><td><b>Entry angle</b></td><td>angle at which the drill meets the face (90° = perpendicular). If it differs, the drill starts at an angle – spot drill first or mill a small flat.</td></tr>
+<tr><td><b>Depth to X0</b></td><td>how far (along the drill axis) the <b>drill tip</b> must drill from the red point to reach exactly the centre X0 – no further. For the index bolt: 5.6 / sin 45° = 7.920. If your cycle counts to the full cutting edge, add the point length (status line, with a 118° drill Ø3: +0.901).</td></tr>
+</table>
+<p>In addition the viewer draws the <b>hole axis (blue)</b> and the <b>flank line of the face (orange)</b> – they visibly intersect
+in the red point. The status line at the bottom also shows tool direction and drilling depth.</p>
+<p class="bild"><img src="bilder/eintritt.png" width="820"></p>
+<div class="tipp"><b>Tip:</b> the same values are in the hole table without clicking (Mach. X Ø, Y, Z, C°, B°).</div>
+
+<a name="ausmittig"></a>
+<h2>11 Off-centre holes (Y offset)</h2>
+<p class="bild"><img src="bilder/d_ausmittig.png" width="600"></p>
+<p>If a hole does not pass through the centre of the part, the machine needs the <b>Y axis</b>. The viewer turns C so that the
+tool comes from “above” and then gives <b>X (Ø)</b>, <b>Y offset</b>, <b>Z</b>, <b>C</b> and <b>B</b>. The hole pattern also shows
+the offset (e.g. “180° Ø6 Y 8”).</p>
+
+<a name="bohrbild"></a>
+<h2>12 Hole pattern (bolt circle, spacing, C angle)</h2>
+<p class="bild"><img src="bilder/d_bohrbild.png" width="460"> <img src="bilder/bohrbild.png" width="430"></p>
+<p>Button <b>Hole pattern</b> (<kbd>Ctrl</kbd>+<kbd>B</kbd>): bolt circles on the faces with Ø, number, spacing (“6× 60° evenly spaced”)
+and angle of every hole. Radial and inclined holes get a label with angle, Ø, inclination ∠ and Y offset if any.
+The angles count counter-clockwise in the current viewing direction, 0° = C0°.</p>
+
+<a name="gewinde"></a>
+<h2>13 Threads</h2>
+<p class="bild"><img src="bilder/d_gewinde.png" width="680"></p>
+<p>Threads are stored in the file as “cosmetic threads” from CAD. The viewer shows them on the right under <b>Thread</b> and in the
+hole table: designation (e.g. M6×1), <b>thread depth</b>, core hole Ø, <b>core hole depth</b>, pitch. With
+<b>Colour threads</b> the area with thread is coloured green in the part – best viewed in a <b>section</b>.</p>
+
+<a name="fraesen"></a>
+<h2>14 Milling: slot, wrench flat, flat</h2>
+<p class="bild"><img src="bilder/d_fraesen.png" width="820"></p>
+<p><b>Turned part → Milling</b> finds milled features on the turned part:</p>
+<table>
+<tr><th>Type</th><th>Data</th></tr>
+<tr><td><b>Slot</b> (floor with two side walls)</td><td>width, depth from the outer diameter (at the slot centre), at which Ø, Z from/to, length, C position, ends round or square</td></tr>
+<tr><td><b>Wrench flat</b> (two opposite faces)</td><td>AF, depth from Ø, Z from/to, length, C position of both faces</td></tr>
+<tr><td><b>Flat</b> (single face)</td><td>depth from Ø, distance floor ↔ centre, Z, length, C</td></tr>
+</table>
+<p>C° is the direction from which the tool looks at the floor. Click a row = faces are marked in the view.</p>
+<h3>Points and circle centres</h3>
+<p>The button <b>“Points”</b> (key <kbd>U</kbd>) shows or hides all clickable points – independently of
+“Annotations” (threads). <b style="color:#b00020">Red</b>: hole entry and slot contour P1 … ·
+<b style="color:#1a4fb8">Blue</b>: circle centres – the arc centres of the slots (at the slot floor) and the centres of the
+hole circles. Hidden points cannot be clicked; when the slot floor is selected, no P1 … appear then.</p>
+<p><b>Measuring with centres:</b> click a blue point, add the face or a second centre with <b>Ctrl</b>
+– the distance is shown on the right (point–plane or point–point with dX/dY/dZ in the current zero point).
+Example key slot 12×28 from Z0: face ↔ 1st centre 12 mm, centre ↔ centre 16 mm.</p>
+
+<h3>Milling contour of a slot (Z/Y coordinates)</h3>
+<p>To program the slot as a contour (e.g. in the ZY plane with cutter radius compensation) you need all transition points
+between straight lines and arcs. There are three ways:</p>
+<table>
+<tr><td><b>Click a red point</b></td><td>At every transition line ↔ arc there is a red point on the slot edge (annotations on). A click shows Z, Y, X Ø at the floor and at the top edge as well as C.</td></tr>
+<tr><td><b>Select edges or faces of the slot</b></td><td>e.g. click the slot edges with <kbd>Ctrl</kbd> – on the right under <b>Selection / Measuring</b> the complete <b>slot contour</b> appears as a list, in the view the path with P1, P2 …</td></tr>
+<tr><td><b>Turned part → Milling</b></td><td>click the slot in the upper table – below is the contour with all points, radii, centres and G2/G3, can be saved as CSV.</td></tr>
+</table>
+<p>The coordinates apply in position <b>C</b> of the slot: <b>Z</b> along the longitudinal axis, <b>Y</b> across it, <b>X Ø</b> at the slot floor
+(machining depth) and at the top edge on the shell. The direction is counter-clockwise looking from +X – the tool lies
+inside, <b>left</b> of the contour (G41). “Clockwise direction (G42)” reverses the direction. The arcs have R,
+centre (Z/Y) and G2/G3 – please check the direction once with the plane selection of your control (e.g. G19).</p>
+<p class="bild"><img src="bilder/fraesen.png" width="820"></p>
+
+<h3>Ring pocket in the face → DIN/ISO subprogram (helix)</h3>
+<p>For circumferential pockets in the face (flat floor, outer wall – also inclined –, a hub inside) the viewer creates
+a <b>helical milling path</b>: C turns, Z plunges evenly at the same time, slopes are followed via X. Output like a
+Mazak EIA subprogram: <b>G01 with incremental U / W / H</b> (X as Ø, Z, C in degrees), <b>M99</b> at the end. It can be inserted
+into a Mazatrol program – even without the option for simultaneous axis movements in the Mazatrol part.</p>
+<p class="bild"><img src="bilder/d_ringtasche.png" width="760"></p>
+<p><b>How:</b> click a face of the pocket → <b>Turned part → Milling → “Ring pocket in the face → DIN/ISO subprogram”</b>.
+Enter cutter Ø, infeed per revolution, path spacing, angle step, allowances, S and F in the window → <b>Calculate path + show in view</b>
+(orange = helix, blue = round at the floor, grey = in the air) → <b>Save as .EIA</b>.</p>
+<p class="bild"><img src="bilder/ringtasche_dialog.png" width="560"></p>
+<table>
+<tr><th>Setting</th><th>Meaning</th></tr>
+<tr><td>Strategy “helix down to the floor”</td><td>one continuous helix per path from in front of the opening down to the floor, then one round at the floor. The paths are distributed between hub and outer wall – wider at the top, narrower at the bottom.</td></tr>
+<tr><td>Strategy “layer by layer”</td><td>one helix revolution per infeed, then all paths as circles at this depth.</td></tr>
+<tr><td>Start at Ø</td><td>path to start with (e.g. Ø of the pre-drilled hole). With the helix, pre-drilling is usually no longer necessary.</td></tr>
+<tr><td>W negative</td><td>Z0 at the face, material in the minus range (usual on Mazak). Switch off if +Z moves into the material.</td></tr>
+<tr><td>Convert F per block</td><td>Many controls count degrees like millimetres for C moves – then the speed at the cutter is wrong. With this option every block gets the matching F.</td></tr>
+<tr><td>Angle step</td><td>rotation per block. Smaller = smoother, but more blocks (mind the memory of the control). 2° ≈ 180 blocks per revolution.</td></tr>
+</table>
+<p>The program is <b>incremental</b> and ends at the start point again (sum U = 0, W = 0). The header contains the start point as a comment
+(X Ø, Z, C0). For testing, simply place the cutter further in front in the air – the whole path then runs offset by this distance.</p>
+<div class="achtung">Milling path only – without collision check with clamping and tool holder, without checking cutting data.
+Always simulate first, then test in the air with reduced feed.</div>
+
+<h3>Groove on the shell (helical groove) → DIN/ISO subprogram</h3>
+<p>For grooves running on the circumference of a shaft – straight, then twisted, straight again (cam groove, helical groove, control groove) –
+the viewer takes the <b>centre line of the groove</b> from the model and outputs it as a Z/C path. The result looks like a
+CAM-generated Mazak subprogram: <b>G01, then only blocks with incremental W (Z) and H (C in degrees)</b>, equal steps,
+<b>M99</b> at the end. So the groove also runs without the option for simultaneous axis movements in the Mazatrol part.</p>
+<p class="bild"><img src="bilder/wendelnut.png" width="380"></p>
+<p><b>How:</b> click the <b>groove floor</b> – preferably also the two groove walls with <b>Ctrl</b> (that is the most
+accurate) → <b>Turned part → Milling → “Groove on the shell (helical groove) → DIN/ISO subprogram”</b>. The orange line in the view is the
+groove centre found, the red points are start and end. → <b>Save as .EIA</b>.</p>
+<p class="bild"><img src="bilder/wendelnut_dialog.png" width="560"></p>
+<table>
+<tr><th>Setting</th><th>Meaning</th></tr>
+<tr><td>Cutter Ø</td><td>Empty (= groove width): one path in the groove centre. If the cutter is narrower than the groove, the program first mills the centre and then rounds around the groove – with a semicircle around both ends – until the full width is cleared; spacing of the rounds at most 90 % of the cutter Ø. A cutter wider than the groove is reported in red.</td></tr>
+<tr><td>Approach and retract radially in X</td><td>Default: the cutter stands above the start point at a safety distance above the shell, plunges radially with the plunge feed (<b>G01 U−…</b>) to groove floor depth, mills the path and retracts with <b>G00 U+…</b> at the end. Without the tick the program starts and ends at groove floor depth – then the calling program must approach and retract.</td></tr>
+<tr><td>Step length along the path</td><td>length of one block. It is adjusted slightly so that all steps are exactly equal and the end is hit exactly. 0.2288 mm gives e.g. about 450 blocks for Ø40 and a 95 mm groove.</td></tr>
+<tr><td>Step length measured at Ø</td><td>on which diameter the step length is measured. Default is the shell Ø, as CAM systems do. For the groove floor enter its Ø.</td></tr>
+<tr><td>W negative</td><td>Z0 at the face, minus into the material (usual on Mazak).</td></tr>
+<tr><td>Mill from the other end</td><td>starts at the other groove end; W and H change sign.</td></tr>
+<tr><td>Reverse C direction</td><td>if the machine counts C the other way round than the model: H gets the opposite sign.</td></tr>
+<tr><td>Absolute Z/C</td><td>absolute Z and C values are output instead of W/H.</td></tr>
+<tr><td>Centre line as CSV</td><td>all points (Z, C, X Ø) as a table, e.g. for checking in Excel.</td></tr>
+</table>
+<p>The program header contains as comments the <b>start point</b> (X Ø at the groove floor, Z, C), the groove width, the length in Z and the
+rotation in C. Position there (cutter radial, tip at groove floor depth), then call the subprogram. The sums of
+W and H add up exactly, even with 6 decimal places. The groove width is the cutter Ø – the program only follows the centre.</p>
+<div class="achtung">Only the path of the groove centre – without approach, plunging, infeed and collision check. Simulate first, then
+test in the air (cutter placed in front of the face) with reduced feed.</div>
+
+<h3>Chamfer on pocket / groove (countersink cutter) → DIN/ISO subprogram</h3>
+<p>Works for round pockets and holes just as for <b>elongated holes / key slots</b> and other pockets that go into
+the shell from above: the cutter follows the whole contour all around – arcs and straight lines. It is enough to click <i>one</i> face of the
+slot (wall or floor) or one edge at the rim; the viewer finds the other faces itself.</p>
+<p>With a round pocket or hole from above into the shell the top edge is curved: in the axial direction it lies on the
+full diameter, at the sides lower. If the countersink cutter follows a flat circle, the chamfer becomes uneven – full at the front and back,
+almost nothing at the sides. The viewer takes the real edge height all around from the model and lets X follow, so that
+the chamfer at the wall has the same depth everywhere.</p>
+<p><b>How:</b> click the wall, floor or top edge of the pocket/slot → <b>Turned part → Milling → “Chamfer on pocket / groove …”</b>.
+Enter chamfer width and countersink cutter (Ø, point angle, tip Ø, free length) → <b>Calculate + check</b>.</p>
+<table>
+<tr><th>Axes</th><th>Movement</th></tr>
+<tr><td>C fixed – Y/Z</td><td>C stays at the pocket position, the cutter remains parallel to the pocket axis; circle in Y/Z, X follows the edge: <b>G01 X Y Z</b>.</td></tr>
+<tr><td>Y = 0 – C/Z</td><td>The chuck turns, the cutter always points to the turning centre and tilts against the pocket wall (the angle is shown in the window). X is recalculated so that the chamfer depth is still correct everywhere: <b>G01 X Z C</b>.</td></tr>
+</table>
+<p><b>Collision check:</b> cone and shank (as a cylinder Ø D up to the free length) are checked at every point of the path against
+all other faces of the part – e.g. against a collar next to it or the pocket floor. Green = clearance in mm,
+red = collision with face, depth and position; the contact points appear red in the view. <b>Find largest cutter</b>
+tries smaller Ø and names the largest that fits. The <b>contact point on the cone</b> is chosen automatically so that
+the most clearance remains (higher up the cone = cutter closer to the pocket centre, but tip lower).</p>
+<p><b>Safety distance tip ↔ floor</b> (default 0.5 mm): the cutter tip always stays at least this far above the
+pocket floor. The shallower the pocket, the further down the cone the contact point lies – the cutter works more with
+the tip. If even that is not enough room, the viewer reports “Pocket too shallow for this cutter”. The window shows the
+actual distance of the tip from the floor.</p>
+<p><b>Chamfer width at the top:</b> the chamfer depth applies at the wall. How wide the chamfer becomes at the top of the shell is shown as
+“Chamfer width at the top of the shell min … max” in the window – on the curved surface it is not the same everywhere. With
+<b>▶ Show milling</b> the chamfer appears in light turquoise at the edge as far as the cutter has already travelled; so you can see beforehand
+what the part will look like in the end.</p>
+<p><b>Approach and retract like the Mazak cycle:</b> the cutter moves above the <b>pocket centre</b> at the safety distance,
+plunges there in X to depth (plunge feed) and moves to the contour on a <b>tangential semicircle</b> – i.e. gently into the
+material, without a mark at the edge. After the contour (plus overlap) it moves inwards again on a semicircle, then out in X.
+For an elongated hole the start lies in the middle of a straight side. The semicircle radius is shown in the program header.</p>
+<div class="achtung">The check is only against the part, not against chuck, tool holder or machine.
+Check the signs of C and Y on the machine – test in the air first.</div>
+
+<h3>▶ Show milling (demonstration)</h3>
+<p>A cutter follows the path in the view and the material (bronze) disappears piece by piece – good for explaining and
+for checking whether the path reaches everything. The part stays still, the cutter moves around it.</p>
+<p class="bild"><img src="bilder/simulation.png" width="820"></p>
+<table>
+<tr><th>Feature</th><th>How to start</th><th>Which path</th></tr>
+<tr><td>Ring pocket in the face</td><td>in the window “Ring pocket …” click <b>▶ Show milling</b></td><td>exactly the path of the .EIA program (helix)</td></tr>
+<tr><td>Groove on the shell (helical groove)</td><td>in the window “Groove on the shell …” click <b>▶ Show milling</b></td><td>exactly the path of the .EIA program (groove centre)</td></tr>
+<tr><td>Slot, wrench flat, flat</td><td>click the feature (view or table) → <b>Turned part → Milling → “▶ Show milling …”</b></td><td>demonstration path: layer by layer zigzag + contour. Cutter Ø, infeed and path spacing can be set.</td></tr>
+</table>
+<p><b>Strategy:</b> <b>Spiral from inside to outside</b> (default, recommended) – plunging in the middle at a distance
+from the walls, then outwards parallel to the contour; the last round runs along the contour. <b>Spiral from outside to
+inside</b> – first round along the contour, then inwards. <b>Zigzag + contour</b> – paths back and forth, then one round along
+the contour. The spiral usually needs only about half the distance.</p>
+<p><b>Roughing and finishing (slot, wrench flat, flat):</b> for roughing enter the <b>finishing allowance wall</b> (per side)
+and the <b>finishing allowance floor</b>, e.g. 0.1 / 0.1 – the roughing cutter stays this far away from wall and floor.
+As soon as roughing is finished, the remaining allowance is shown in <b style="color:#1f9a4a">green</b>; areas that
+the roughing cutter unintentionally did not reach in <b style="color:#b00020">red</b>. With <b>“Finish with 2nd cutter”</b> the finishing cutter follows: first the floor to final
+size once (only as far as the wall round does not take it anyway – for a narrow slot only the centre line), then
+vertically into the already open slot, up to the wall, <b>one round along the wall</b>, back and out. The wall in one pass
+over the full depth or with its own finishing infeed.
+When switched on, 0.3 at the wall and 0.2 at the floor are suggested. The top of the window shows whether roughing
+or finishing is in progress.</p>
+<p><b>Plunging:</b> end mills that do not cut over the centre must not plunge vertically into solid material. Therefore
+<b>ramping</b> is set: from the material height the cutter plunges at exactly the <b>plunge angle</b> (default 3°)
+diagonally to the layer depth. The required ramp length is infeed ÷ tan(angle) – for 1 mm and 3° about 19 mm, for 3.6° about
+16 mm – and is shown in the window. With the spiral from inside, the ramp runs on the centre line: in a key slot from one
+circle centre to the other. If the distance is not enough, it moves back (ramping back and forth); on a circumferential round the ramp simply
+continues all around. With <b>helix</b> it plunges in a circle – like the
+Mazak cycle tornado milling. If there is no room for the circle at the entry, the viewer looks for the nearest place with
+room and then moves at depth to the start of the path. If the slot is too narrow even for that, it plunges with ramping
+at this point; this is then shown in the window. Only choose <b>vertical</b> if the cutter cuts over the centre.</p>
+<p><b>Cutter too large?</b> If the cutter does not fit at all (e.g. Ø8 in a 5 mm wide slot), a red
+message appears with the largest cutter that still has room. If it fits but does not reach every spot (corners or
+narrow spots smaller than the cutter), a red <b>Warning</b> line with the area that remains is shown after “Recalculate path”.
+The intended allowance does not count. With <b>⏭ End</b> you see the remains in bronze in the view.</p>
+<p>On the machine the same values are in the Mazatrol milling unit: allowance at the bottom and at the side in the unit,
+plus one tool line each for roughing and finishing with their own cutting data. The demonstration only shows the sequence;
+speed and feed do not matter for it.</p>
+<p>Buttons: <b>▶ Start / ⏸ Pause</b>, <b>⟲ Reset</b> (material full again), <b>⏭ End</b> (everything at once), slider <b>Speed</b>.
+Below it shows what percentage has already been cleared. What remains bronze at the end cannot be reached by the cutter
+(e.g. corners on inclined walls in the ring pocket).</p>
+<div class="achtung">Only a demonstration – no calculation of material removal, cutting forces or collision with clamping and holder.
+No program is output for slots and wrench flats; there the cutter plunges vertically for illustration.</div>
+
+<a name="werkzeug"></a>
+<h2>15 Tool: which insert fits?</h2>
+<p class="bild"><img src="bilder/d_werkzeug.png" width="820"></p>
+<p>If the contour falls away in the feed direction (taper, radius, shoulder), the insert needs enough clearance at the back. This
+clearance is the <b>minor cutting edge angle κ' = 180° − κr − ε</b>. It must be larger than the falling angle δ of the contour
+(the viewer adds 2° of safety).</p>
+<table>
+<tr><th>Insert</th><th>Corner angle ε</th><th>Lead angle κr</th><th>κ' (this steep it may fall)</th></tr>
+<tr><td>CNMG</td><td>80°</td><td>95°</td><td>5°</td></tr>
+<tr><td>TNMG</td><td>60°</td><td>93°</td><td>27°</td></tr>
+<tr><td>DNMG</td><td>55°</td><td>93°</td><td>32°</td></tr>
+<tr><td>VBMT</td><td>35°</td><td>93°</td><td>52°</td></tr>
+<tr><td>VBMT</td><td>35°</td><td>72.5°</td><td>72.5°</td></tr>
+</table>
+<p><b>Turned part → Tool</b>: at the top choose outer/inner contour, feed direction and your insert. For every
+element the table shows how steeply it falls in −Z and +Z and which insert is needed at least. <b>Red</b> = not reachable with your insert.
+The button <b>Show unreachable areas</b> marks these faces in the view. Below are also the largest allowed
+<b>nose radius</b> (because of fillets) and the largest <b>grooving width</b>.</p>
+<p class="bild"><img src="bilder/werkzeug.png" width="820"></p>
+<div class="tipp"><b>90°</b> means a plane face or shoulder: no longitudinal turning insert reaches it in this direction – turn from the
+opposite direction, face it or use a grooving tool.</div>
+
+<a name="fragen"></a>
+<h2>16 Frequently asked questions</h2>
+<table>
+<tr><th>Question</th><th>Answer</th></tr>
+<tr><td>I do not see a red point.</td><td>Switch on annotations (<kbd>O</kbd>). Check that the latest version is running (title bar). Rotate the part for hidden holes.</td></tr>
+<tr><td>I cannot click the red point.</td><td>Switch off transparent (<kbd>G</kbd>) – in the glass view faces are always selected.</td></tr>
+<tr><td>The value has the wrong sign.</td><td>The viewer counts Z into the part as positive. On the machine Z (and B) can be negative.</td></tr>
+<tr><td>The turned part tables are empty.</td><td>Zero point Z is not on the longitudinal axis: tab Zero point → <b>Lathe (Z = length)</b>.</td></tr>
+<tr><td>How accurate are the values?</td><td>Diameters, radii, angles and positions are calculated from the exact CAD geometry, not from the screen image.</td></tr>
+<tr><td>With <kbd>Print</kbd> the Windows Snipping Tool opens instead of the viewer.</td><td>Windows 11 uses the key itself: Settings → Accessibility → Keyboard → switch off “Use the Print screen key to open screen capture”. Or give “Screen clip” another key under Properties / Help → Key assignment.</td></tr>
+<tr><td>Which version is running?</td><td>Button <b>i</b> at the top right or the title bar.</td></tr>
+<tr><td>How do I change the language?</td><td>Flag button at the top right → choose the language → restart. Texts can be corrected or a new language added under <b>Edit languages …</b> in the same menu.</td></tr>
+</table>
+
+<a name="tasten"></a>
+<h2>17 All keys</h2>
+<p>Every key can be changed under <b>Properties / Help → Key assignment</b>.</p>
+<!--TASTEN-->
+
+<p class="unter" style="margin-top:24px">3D Viewer · © 2026 Christian Diezinger · github.com/Rabenstaub · MIT licence</p>
+</body>
+</html>

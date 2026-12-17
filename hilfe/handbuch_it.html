@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>3D Viewer – Manuale</title>
+<style>
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; color: #1e2530; background: #ffffff; max-width: 980px; margin: 0 auto; padding: 8px 18px; line-height: 1.45; }
+h1 { color: #1d4fb8; font-size: 20pt; margin: 6px 0 4px 0; }
+h2 { color: #1d4fb8; font-size: 15pt; margin: 26px 0 6px 0; border-bottom: 2px solid #c9d6ef; padding-bottom: 3px; }
+h3 { color: #24324a; font-size: 12pt; margin: 16px 0 4px 0; }
+p { margin: 4px 0 8px 0; }
+table { border-collapse: collapse; margin: 6px 0 10px 0; }
+td, th { border: 1px solid #c9d1de; padding: 4px 8px; vertical-align: top; }
+th { background: #e8eef9; text-align: left; }
+.tipp { background: #eef6ee; border-left: 4px solid #1a8a3a; padding: 6px 10px; margin: 8px 0; }
+.achtung { background: #fff3e6; border-left: 4px solid #e07800; padding: 6px 10px; margin: 8px 0; }
+.bild { margin: 8px 0 4px 0; }
+.unter { color: #6b7890; font-size: 9pt; margin-top: 0; }
+.toc a { text-decoration: none; color: #1d4fb8; }
+kbd { background: #f1f3f7; border: 1px solid #b9c2d0; border-radius: 3px; padding: 0 4px; font-family: Consolas, monospace; }
+</style>
+</head>
+<body>
+
+<a name="start"></a>
+<h1>3D Viewer – Manuale</h1>
+<p>Il 3D Viewer apre <b>file .s3d</b> (esportazione 3D dal CAD) e ne ricava tutto ciò che serve per la preparazione del lavoro su torni
+e centri di tornitura-fresatura: diametri, lunghezze, raggi, coni, gole, fori con il punto d'ingresso per la macchina, filetti,
+cave e chiavi.</p>
+<div class="achtung"><b>Importante:</b> tolleranze, accoppiamenti e indicazioni di rugosità non sono contenuti nel file 3D.
+Per la produzione vale sempre il disegno valido – il viewer aiuta a leggere e verificare.</div>
+<p class="unter">Le immagini di questo manuale mostrano l'interfaccia in tedesco; i pulsanti si trovano negli stessi punti.</p>
+
+<h3>Indice</h3>
+<table class="toc">
+<tr><td><a href="#erste">1 Primi passi</a></td><td><a href="#bohrungen">9 Fori, svasatura, punta</a></td></tr>
+<tr><td><a href="#ansicht">2 Vista e visualizzazione</a></td><td><a href="#eintritt">10 Punto d'ingresso (punto rosso)</a></td></tr>
+<tr><td><a href="#messen">3 Selezionare e misurare</a></td><td><a href="#ausmittig">11 Fori fuori centro (Y)</a></td></tr>
+<tr><td><a href="#nullpunkt">4 Zero pezzo e coordinate</a></td><td><a href="#bohrbild">12 Schema fori (cerchio forato, angolo C)</a></td></tr>
+<tr><td><a href="#massliste">5 Pezzo tornito: elenco quote</a></td><td><a href="#gewinde">13 Filetti</a></td></tr>
+<tr><td><a href="#kontur">6 Pezzo tornito: profilo, DXF, G-code</a></td><td><a href="#fraesen">14 Fresatura: cava, chiave</a></td></tr>
+<tr><td><a href="#radius">7 Raggi, coni, spigolo vivo</a></td><td><a href="#werkzeug">15 Utensile: quale inserto va bene?</a></td></tr>
+<tr><td><a href="#einstich">8 Gole e scarichi</a></td><td><a href="#fragen">16 Domande frequenti · 17 Tutti i tasti</a></td></tr>
+</table>
+
+<a name="erste"></a>
+<h2>1 Primi passi</h2>
+<p><b>Aprire un file:</b> pulsante <b>Apri</b> (<kbd>Ctrl</kbd>+<kbd>O</kbd>) oppure trascinare il file .s3d nella finestra.
+Per provare, la cartella <b>demo</b> contiene pezzi inventati, ad es. <b>Demo_Welle.s3d</b> e <b>Demo_Indexbolzen.s3d</b>.</p>
+<p class="bild"><img src="bilder/uebersicht.png" width="820"></p>
+<p class="unter">In alto i pulsanti, a sinistra i dati del pezzo (modello, parametri, feature, facce), al centro la vista 3D,
+a destra l'analisi (misura, zero pezzo, fori, filetti, pezzo tornito).</p>
+<table>
+<tr><th>Cosa?</th><th>Come</th></tr>
+<tr><td>Ruotare il pezzo</td><td>tenere premuto il tasto sinistro e trascinare (più fine con <kbd>Ctrl</kbd>)</td></tr>
+<tr><td>Spostare</td><td>trascinare con il tasto destro</td></tr>
+<tr><td>Zoom</td><td>rotella (più fine con <kbd>Maiusc</kbd>, verso il puntatore con <kbd>Ctrl</kbd>) o trascinare con il tasto centrale</td></tr>
+<tr><td>Ruotare attorno all'asse longitudinale</td><td><kbd>Alt</kbd> + rotella (5° per scatto)</td></tr>
+<tr><td>Punti sì/no (punti rossi, centri blu dei cerchi)</td><td><kbd>U</kbd> o pulsante «Punti»</td></tr>
+<tr><td>Selezionare tutto il bordo superiore di una cava/tasca (prima cliccare fondo o parete)</td><td><kbd>V</kbd> · clic destro «Selezionare il bordo superiore di questa cava/tasca» · pulsante in Pezzo tornito → Fresatura</td></tr>
+<tr><td>Interfaccia più grande/più piccola</td><td><kbd>AltGr</kbd> + rotella</td></tr>
+<tr><td>Testo più grande/più piccolo solo nella finestra sotto il mouse (analisi, dati, viste di dettaglio, «Mostra fresatura», tasca anulare, cava elicoidale, opzioni …)</td><td><kbd>Ctrl</kbd> + rotella · torna al 100 %: <kbd>Ctrl</kbd> + clic rotella</td></tr>
+<tr><td>Impostare il centro di rotazione</td><td>doppio clic sul pezzo</td></tr>
+<tr><td>Mostrare tutto il pezzo</td><td>pulsante <b>Adatta alla finestra</b></td></tr>
+<tr><td>Menu con tutte le funzioni</td><td>clic destro (senza trascinare) nella vista 3D</td></tr>
+<tr><td>Reimpostare tutto</td><td>pulsante <b>Reimposta</b></td></tr>
+<tr><td>Cambiare la lingua</td><td>pulsante con la bandiera in alto a destra accanto alla <b>i</b> – il programma si riavvia nella lingua scelta</td></tr>
+</table>
+<div class="tipp"><b>Manuale accanto al viewer:</b> la finestra del manuale (<kbd>F1</kbd> o pulsante <b>Aiuto</b>) è una finestra separata.
+Puoi lasciarla aperta, spostarla su un secondo schermo e tenerla sopra il viewer con <b>📌 Sempre in primo piano</b> – così leggi
+e provi allo stesso tempo. Il programma ricorda dimensione, posizione e puntina.</div>
+
+<a name="ansicht"></a>
+<h2>2 Vista e visualizzazione</h2>
+<table>
+<tr><th>Pulsante</th><th>Effetto</th></tr>
+<tr><td><b>Iso, Davanti, Dietro, Sopra, Sotto, Sinistra, Destra</b></td><td>Direzioni di vista standard. <b>Normale a</b> = guardare perpendicolarmente alla faccia selezionata.</td></tr>
+<tr><td><b>Sezione</b> (<kbd>S</kbd>)</td><td>Sezione longitudinale → trasversale → spenta. Spostare con <kbd>Maiusc</kbd>+rotella o tasti freccia, inclinare con <kbd>Ctrl</kbd>+<kbd>Maiusc</kbd>+rotella.</td></tr>
+<tr><td><b>Trasparente</b> (<kbd>G</kbd>)</td><td>Vista vetro: fori e canali interni visibili. In questa modalità non si possono cliccare i punti.</td></tr>
+<tr><td><b>Fil di ferro</b></td><td>solo spigoli (vista a linee) – i clic selezionano vertici e spigoli.</td></tr>
+<tr><td><b>Filetti colorati</b></td><td>zona filettata verde, preforo senza filetto arancione.</td></tr>
+<tr><td><b>Ignora colori</b> (<kbd>Y</kbd>)</td><td>grigio uniforme invece dei colori CAD.</td></tr>
+<tr><td><b>Box</b></td><td>dimensioni esterne / grezzo come riquadro.</td></tr>
+<tr><td><b>Annotazioni</b> (<kbd>O</kbd>)</td><td>note dei filetti e punti d'ingresso rossi sì/no. Clic destro → «Mostrare le annotazioni per tipo» per i singoli tipi.</td></tr>
+<tr><td><b>Schema fori</b> (<kbd>Ctrl</kbd>+<kbd>B</kbd>)</td><td>cerchi forati e angoli di tutti i fori.</td></tr>
+<tr><td><b>Pannello sinistro / destro</b></td><td>mostrare e nascondere i pannelli laterali.</td></tr>
+<tr><td><b>Schermo intero</b> (<kbd>F11</kbd>)</td><td>solo la vista 3D su tutto lo schermo – senza barre e pannelli. Di nuovo <kbd>F11</kbd> (o <kbd>Esc</kbd> se nulla è selezionato) ripristina tutto.</td></tr>
+<tr><td><b>Ritaglio schermo</b> (<kbd>Stamp</kbd>)</td><td>blocca la finestra – trascinare un riquadro con il mouse (clic senza trascinare = finestra intera, <kbd>Esc</kbd> = annulla). L'immagine finisce negli <b>appunti</b> (ad es. incollarla in Teams o in una e-mail con <kbd>Ctrl</kbd>+<kbd>V</kbd>). Poi il viewer chiede se salvarla anche come PNG/JPG.</td></tr>
+<tr><td><b>Qualità</b></td><td>quanto finemente vengono mostrate le superfici curve (i valori misurati sono sempre calcolati esattamente).</td></tr>
+<tr><td><b>Asse bloccato</b> / <b>Rotazione Z</b></td><td>ruotare solo attorno a un asse – comodo per alberi lunghi.</td></tr>
+</table>
+
+<a name="messen"></a>
+<h2>3 Selezionare e misurare</h2>
+<table>
+<tr><th>Azione</th><th>Risultato</th></tr>
+<tr><td>Clic su una faccia o uno spigolo</td><td>diventa rosso; informazioni a destra in <b>Selezione / Misura</b>: tipo, Ø, raggio, angolo del cono … Nuovo clic = deselezionare.</td></tr>
+<tr><td><kbd>Ctrl</kbd> + clic</td><td>selezionare più elementi</td></tr>
+<tr><td><kbd>Maiusc</kbd> + clic</td><td>selezionare un punto qualsiasi sulla faccia</td></tr>
+<tr><td>Due elementi selezionati</td><td><b>misura</b> automatica: distanza, spessore parete, interasse, angolo, dX/dY/dZ nello zero pezzo</td></tr>
+<tr><td><kbd>Alt</kbd> + trascinare un rettangolo</td><td>selezionare più elementi in una volta</td></tr>
+</table>
+<div class="tipp"><b>Suggerimento:</b> una faccia che non si può cliccare perché nascosta: attivare <b>Sezione</b> o <b>Trasparente</b>,
+oppure cliccarla nell'elenco a sinistra in <b>Facce</b>.</div>
+
+<a name="nullpunkt"></a>
+<h2>4 Zero pezzo e coordinate sul tornio</h2>
+<p class="bild"><img src="bilder/d_koordinaten.png" width="820"></p>
+<p>All'apertura il viewer imposta automaticamente lo zero pezzo per il tornio: <b>Z</b> sta sull'asse longitudinale,
+<b>X</b> punta verso l'esterno ed è indicato come <b>diametro</b>. <b>C0°</b> è la direzione di +X.</p>
+<table>
+<tr><th>Voglio …</th><th>Come</th></tr>
+<tr><td>mettere Z0 su un'altra faccia piana</td><td>cliccare la faccia → scheda <b>Zero pezzo</b> → <b>Zero pezzo dalla selezione</b></td></tr>
+<tr><td>zero nel centro del cerchio forato, centro del cerchio, punto …</td><td>selezionare gli elementi adatti → <b>Zero pezzo dalla selezione</b> (gli esempi sono nella scheda)</td></tr>
+<tr><td>mettere C0° su un foro preciso</td><td>cliccare il foro → scheda Zero pezzo o clic destro → <b>Mettere C0° sulla selezione</b></td></tr>
+<tr><td>ruotare C0°</td><td><b>Ruotare C0° di 180°</b> o <b>Ruotare C0° di un angolo …</b></td></tr>
+<tr><td>invertire Z / spostare lo zero</td><td><b>Invertire Z</b> / <b>Spostare …</b></td></tr>
+<tr><td>tornare all'impostazione iniziale</td><td>in alto nella scheda <b>↺ Reimpostare tutti i valori dello zero pezzo</b> – come subito dopo l'apertura (Z = lunghezza, X = Ø, C0°). Stesso effetto: <b>Tornio (Z = lunghezza)</b></td></tr>
+</table>
+<div class="achtung"><b>Segni:</b> nel viewer Z va da Z0 verso l'interno del pezzo (positivo). Se sulla tua macchina il materiale sta nel campo negativo,
+Z 4,699 diventa Z−4,699 in macchina. Lo stesso vale per il senso di B e C – verificare una volta in macchina.</div>
+
+<a name="massliste"></a>
+<h2>5 Pezzo tornito: elenco quote</h2>
+<p>A destra <b>Pezzo tornito → Elenco quote</b>: tutti i diametri, facce piane, smussi, coni e raggi con posizione Z – ordinati, filtrabili
+(«Mostra») e salvabili come CSV. Clic su una riga = la faccia viene mostrata nella vista.</p>
+<p class="bild"><img src="bilder/d_massliste.png" width="760"></p>
+<p><b>da sinistra / da destra</b> = distanza dalla faccia frontale con Z minimo o massimo – come di solito è quotato nel disegno.</p>
+
+<a name="kontur"></a>
+<h2>6 Pezzo tornito: profilo, DXF e G-code</h2>
+<p class="bild"><img src="bilder/kontur.png" width="820"></p>
+<p><b>Pezzo tornito → Profilo</b> mostra il profilo esterno o interno come elenco di elementi: punto finale Z e X, per i raggi R, centro e
+senso (G2/G3). «nella vista» disegna il profilo nella vista 3D, «invertire» cambia la direzione.</p>
+<table>
+<tr><th>Impostazione</th><th>Significato</th></tr>
+<tr><td>Controllo</td><td>ISO/DIN (Fanuc, Mazak EIA, DMG MORI, DIN PLUS – arco con R) o Siemens 840D (CR=)</td></tr>
+<tr><td>X come raggio</td><td>per controlli che programmano X come raggio</td></tr>
+<tr><td>Utensile davanti al centro di rotazione</td><td>scambia G2/G3 (ad es. bancale piano, torretta davanti)</td></tr>
+<tr><td>Salva come CSV / DXF / G-code</td><td>elenco punti, disegno (layer AUSSEN, INNEN, ACHSE) o programma profilo (solo geometria, senza tecnologia)</td></tr>
+</table>
+<div class="achtung">Il G-code generato è solo profilo (G0/G1/G2/G3) – utensile, velocità, avanzamento e correzione del raggio di punta
+li aggiungi tu. Prima della prima esecuzione verificare sempre in simulazione.</div>
+
+<a name="radius"></a>
+<h2>7 Raggi, coni e spigolo vivo</h2>
+<h3>Centro del raggio</h3>
+<p class="bild"><img src="bilder/d_radius.png" width="720"></p>
+<p>Cliccare un raggio: sul pezzo compaiono <b>R</b>, il centro <b>M</b> con <b>Z</b> e <b>X (Ø)</b>, inizio e fine dell'arco.
+<b>Spigolo vivo:</b> cliccare raggio o smusso → clic destro → <b>Eliminare raggio/smusso (spigolo vivo)</b>. Il viewer mostra lo spigolo
+teorico con Z e Ø esatti (ad es. per quotare senza raggio). <b>Ripristinare raggi/smussi</b> (clic destro) li riporta.</p>
+<h3>Coni normalizzati</h3>
+<p class="bild"><img src="bilder/d_kegel.png" width="760"></p>
+<p>Per i coni l'elenco quote e il profilo (colonna Info) indicano: semiangolo α/2, angolo del cono α, <b>D</b>, <b>d</b>, <b>L</b> e per
+coni snelli il rapporto <b>1:x</b>. Se il cono corrisponde a una norma, viene indicata: cono Morse CM0–CM6, cono
+metrico 1:20, cono 7:24 (SK/ISO/BT), HSK 1:10, spina conica 1:50, 1:30, 1:16, 1:5, 1:3.</p>
+
+<a name="einstich"></a>
+<h2>8 Gole e scarichi</h2>
+<p class="bild"><img src="bilder/d_einstich.png" width="800"></p>
+<p><b>Pezzo tornito → Gole</b> elenca ogni incavo del profilo: Z da/a, <b>larghezza</b>, <b>profondità</b>, su quale Ø,
+Ø del fondo e raggi sul fondo. <b>Gola</b> = tra due punti di uguale altezza; <b>scarico</b> = direttamente allo spallamento.
+Se uno scarico ha un raggio di fondo e un fianco a 15°, compare «simile a DIN 509 forma E/F» – confrontare le quote con la norma.
+Vengono trovate anche le gole interne.</p>
+<p class="bild"><img src="bilder/einstiche.png" width="820"></p>
+
+<a name="bohrungen"></a>
+<h2>9 Fori, svasatura e punta del foro</h2>
+<p>A destra in <b>Fori</b> ogni foro è elencato con tutti i valori. Clic su una riga = mostra il foro nella vista.</p>
+<table>
+<tr><th>Colonna</th><th>Significato</th></tr>
+<tr><td>Ø, filetto, prof. filetto, prof. preforo</td><td>diametro o filetto con profondità di filetto e preforo</td></tr>
+<tr><td>X, Y, Z / I, J, K</td><td>punto d'ingresso e direzione di foratura nello zero pezzo (cartesiane)</td></tr>
+<tr><td>Profondità, tipo</td><td>profondità dall'ingresso, foro passante o cieco</td></tr>
+<tr><td>Angolo°, dist. centro</td><td>posizione sulla circonferenza e raggio del cerchio forato</td></tr>
+<tr><td><b>Macch. X Ø, Macch. Y, Macch. Z, C°, B° dall'alto, B° rispetto all'asse, angolo ingresso°, profondità fino a X0</b></td><td>valori per il centro di tornitura-fresatura: posizionare e forare così (vedi capitoli 10 e 11)</td></tr>
+<tr><td><b>Svasatura/gradino</b></td><td>Ø svasatura, angolo e profondità – oppure un gradino (svasatura cilindrica)</td></tr>
+<tr><td><b>Punta</b></td><td>angolo e lunghezza della punta (ad es. 118° L 1,502), altrimenti «passante» o «piatto»</td></tr>
+<tr><td><b>Profondità Ø pieno</b></td><td>fin dove arriva il diametro pieno (profondità totale senza punta)</td></tr>
+</table>
+<p class="bild"><img src="bilder/d_senkung.png" width="720"></p>
+<p class="bild"><img src="bilder/bohrungen.png" width="820"></p>
+
+<a name="eintritt"></a>
+<h2>10 Punto d'ingresso dei fori inclinati e radiali (punto rosso)</h2>
+<p>Per ogni foro non in direzione longitudinale c'è un <b>punto rosso</b> esattamente dove l'<b>asse del foro</b> incontra la
+<b>superficie</b> – anche se la faccia è inclinata (cono), curva (mantello, raggio) o piana. È il punto che la
+macchina usa come inizio del foro.</p>
+<p class="bild"><img src="bilder/d_eintritt.png" width="820"></p>
+<p><b>Come:</b> annotazioni attive (<kbd>O</kbd>), trasparenza spenta, ruotare in modo da guardare dentro il foro e <b>cliccare il punto
+rosso</b>. Sul punto compaiono:</p>
+<table>
+<tr><td><b>X</b></td><td>valore diametrale del punto d'ingresso</td></tr>
+<tr><td><b>Y</b></td><td>solo per fori fuori centro: scostamento dal centro</td></tr>
+<tr><td><b>Z</b></td><td>posizione sull'asse longitudinale da Z0</td></tr>
+<tr><td><b>C</b></td><td>angolo sulla circonferenza (l'utensile arriva da questa direzione)</td></tr>
+<tr><td><b>B</b></td><td>inclinazione del foro, in due modi: <b>dall'alto</b> (punta verticale dall'alto = 0°, come l'asse B del centro di tornitura-fresatura) e <b>rispetto all'asse longitudinale</b> (radiale = 90°). Insieme danno 90°. Esempio: foro perpendicolare a un fianco a 30° = B 30° dall'alto = 60° rispetto all'asse.</td></tr>
+<tr><td><b>Angolo ingresso</b></td><td>angolo con cui la punta incontra la faccia (90° = perpendicolare). Se diverso, la punta attacca obliqua – prima centrare o fresare una piccola superficie.</td></tr>
+<tr><td><b>Profondità fino a X0</b></td><td>quanto (lungo l'asse del foro) deve forare la <b>punta</b> dal punto rosso per arrivare esattamente al centro X0 – non oltre. Per il perno indice: 5,6 / sin 45° = 7,920. Se il tuo ciclo conta fino al tagliente pieno, aggiungi la lunghezza della punta (riga di stato, punta a 118° Ø3: +0,901).</td></tr>
+</table>
+<p>Inoltre il viewer disegna l'<b>asse del foro (blu)</b> e la <b>linea del fianco della faccia (arancione)</b> – si intersecano
+visibilmente nel punto rosso. In basso nella riga di stato ci sono anche direzione utensile e profondità di foratura.</p>
+<p class="bild"><img src="bilder/eintritt.png" width="820"></p>
+<div class="tipp"><b>Suggerimento:</b> gli stessi valori sono nella tabella fori, senza cliccare (Macch. X Ø, Y, Z, C°, B°).</div>
+
+<a name="ausmittig"></a>
+<h2>11 Fori fuori centro (scostamento Y)</h2>
+<p class="bild"><img src="bilder/d_ausmittig.png" width="600"></p>
+<p>Se un foro non passa per il centro del pezzo, la macchina ha bisogno dell'<b>asse Y</b>. Il viewer ruota C in modo che
+l'utensile arrivi «dall'alto» e indica <b>X (Ø)</b>, <b>scostamento Y</b>, <b>Z</b>, <b>C</b> e <b>B</b>. Anche lo schema fori mostra
+lo scostamento (ad es. «180° Ø6 Y 8»).</p>
+
+<a name="bohrbild"></a>
+<h2>12 Schema fori (cerchio forato, divisione, angolo C)</h2>
+<p class="bild"><img src="bilder/d_bohrbild.png" width="460"> <img src="bilder/bohrbild.png" width="430"></p>
+<p>Pulsante <b>Schema fori</b> (<kbd>Ctrl</kbd>+<kbd>B</kbd>): cerchi forati sulle facce frontali con Ø, numero, divisione («6× 60° divisione uniforme»)
+e angolo di ogni foro. I fori radiali e inclinati ricevono un'etichetta con angolo, Ø, inclinazione ∠ ed eventuale scostamento Y.
+Gli angoli contano in senso antiorario nella direzione di vista attuale, 0° = C0°.</p>
+
+<a name="gewinde"></a>
+<h2>13 Filetti</h2>
+<p class="bild"><img src="bilder/d_gewinde.png" width="680"></p>
+<p>I filetti sono salvati nel file come «filetti cosmetici» del CAD. Il viewer li mostra a destra in <b>Filetto</b> e nella
+tabella fori: designazione (ad es. M6×1), <b>profondità filetto</b>, Ø preforo, <b>profondità preforo</b>, passo. Con
+<b>Filetti colorati</b> la zona filettata è colorata di verde nel pezzo – meglio da vedere in <b>sezione</b>.</p>
+
+<a name="fraesen"></a>
+<h2>14 Fresatura: cava, chiave, piano</h2>
+<p class="bild"><img src="bilder/d_fraesen.png" width="820"></p>
+<p><b>Pezzo tornito → Fresatura</b> trova le zone fresate sul pezzo tornito:</p>
+<table>
+<tr><th>Tipo</th><th>Dati</th></tr>
+<tr><td><b>Cava</b> (fondo con due pareti laterali)</td><td>larghezza, profondità dal diametro esterno (al centro cava), su quale Ø, Z da/a, lunghezza, posizione C, estremità arrotondate o squadrate</td></tr>
+<tr><td><b>Chiave</b> (due facce opposte)</td><td>apertura chiave, profondità da Ø, Z da/a, lunghezza, posizione C di entrambe le facce</td></tr>
+<tr><td><b>Piano</b> (singola faccia)</td><td>profondità da Ø, distanza fondo ↔ centro, Z, lunghezza, C</td></tr>
+</table>
+<p>C° è la direzione da cui l'utensile guarda il fondo. Clic su una riga = facce evidenziate nella vista.</p>
+<h3>Punti e centri dei cerchi</h3>
+<p>Il pulsante <b>«Punti»</b> (tasto <kbd>U</kbd>) mostra o nasconde tutti i punti cliccabili – indipendentemente da
+«Annotazioni» (filetti). <b style="color:#b00020">Rosso</b>: ingresso fori e profilo cava P1 … ·
+<b style="color:#1a4fb8">Blu</b>: centri dei cerchi – i centri degli archi delle cave (sul fondo) e i centri dei
+cerchi dei fori. I punti nascosti non si possono cliccare; selezionando il fondo della cava allora non compaiono P1 … .</p>
+<p><b>Misurare con i centri:</b> cliccare un punto blu, aggiungere con <b>Ctrl</b> la faccia frontale o un secondo centro
+– a destra compare la distanza (punto–piano o punto–punto con dX/dY/dZ nello zero pezzo attuale).
+Esempio cava per linguetta 12×28 da Z0: faccia ↔ 1° centro 12 mm, centro ↔ centro 16 mm.</p>
+
+<h3>Profilo di fresatura di una cava (coordinate Z/Y)</h3>
+<p>Per programmare la cava come profilo (ad es. nel piano ZY con correzione raggio fresa) servono tutti i punti di passaggio
+tra rette e archi. Ci sono tre modi:</p>
+<table>
+<tr><td><b>Cliccare un punto rosso</b></td><td>A ogni passaggio retta ↔ arco c'è un punto rosso sullo spigolo della cava (annotazioni attive). Il clic mostra Z, Y, X Ø sul fondo e sul bordo superiore e C.</td></tr>
+<tr><td><b>Selezionare spigoli o facce della cava</b></td><td>ad es. cliccare gli spigoli con <kbd>Ctrl</kbd> – a destra in <b>Selezione / Misura</b> compare l'intero <b>profilo cava</b> come elenco, nella vista il percorso con P1, P2 …</td></tr>
+<tr><td><b>Pezzo tornito → Fresatura</b></td><td>cliccare la cava nella tabella in alto – sotto c'è il profilo con tutti i punti, raggi, centri e G2/G3, salvabile come CSV.</td></tr>
+</table>
+<p>Le coordinate valgono nella posizione <b>C</b> della cava: <b>Z</b> lungo l'asse longitudinale, <b>Y</b> trasversale, <b>X Ø</b> sul fondo cava
+(profondità di lavorazione) e sul bordo superiore del mantello. Il percorso è antiorario guardando da +X – l'utensile sta
+all'interno, a <b>sinistra</b> del profilo (G41). Con «Percorso in senso orario (G42)» la direzione si inverte. Gli archi hanno R,
+centro (Z/Y) e G2/G3 – verificare una volta il senso con la scelta del piano del tuo controllo (ad es. G19).</p>
+<p class="bild"><img src="bilder/fraesen.png" width="820"></p>
+
+<h3>Tasca anulare nella faccia frontale → sottoprogramma DIN/ISO (elica)</h3>
+<p>Per tasche circolari nella faccia frontale (fondo piano, parete esterna – anche inclinata –, all'interno un mozzo) il viewer crea
+un <b>percorso di fresatura elicoidale</b>: C ruota, Z affonda contemporaneamente in modo uniforme, le pareti inclinate sono seguite con X. Uscita come un
+sottoprogramma Mazak EIA: <b>G01 con U / W / H incrementali</b> (X come Ø, Z, C in gradi), alla fine <b>M99</b>. Così si può inserire
+in un programma Mazatrol – anche senza l'opzione per movimenti simultanei degli assi nella parte Mazatrol.</p>
+<p class="bild"><img src="bilder/d_ringtasche.png" width="760"></p>
+<p><b>Come:</b> cliccare una faccia della tasca → <b>Pezzo tornito → Fresatura → «Tasca anulare nella faccia frontale → sottoprogramma DIN/ISO»</b>.
+Inserire nella finestra Ø fresa, incremento per giro, passo tra le passate, passo angolare, sovrametalli, S e F → <b>Calcolare percorso + mostrare nella vista</b>
+(arancione = elica, blu = giro sul fondo, grigio = in aria) → <b>Salva come .EIA</b>.</p>
+<p class="bild"><img src="bilder/ringtasche_dialog.png" width="560"></p>
+<table>
+<tr><th>Impostazione</th><th>Significato</th></tr>
+<tr><td>Strategia «elica fino al fondo»</td><td>per ogni passata un'elica continua da davanti all'apertura fino al fondo, poi un giro sul fondo. Le passate sono distribuite tra mozzo e parete esterna – più larghe in alto, più strette in basso.</td></tr>
+<tr><td>Strategia «a strati»</td><td>un giro d'elica per incremento, poi tutte le passate come cerchi a questa profondità.</td></tr>
+<tr><td>Inizio a Ø</td><td>passata con cui si inizia (ad es. Ø del preforo). Con l'elica di solito il preforo non serve più.</td></tr>
+<tr><td>W negativo</td><td>Z0 sulla faccia, materiale nel campo negativo (usuale su Mazak). Disattivare se si entra nel materiale con +Z.</td></tr>
+<tr><td>Convertire F per blocco</td><td>Molti controlli contano i gradi come millimetri nei movimenti C – allora la velocità sulla fresa è errata. Con l'opzione ogni blocco riceve l'F corretto.</td></tr>
+<tr><td>Passo angolare</td><td>rotazione per blocco. Più piccolo = più liscio, ma più blocchi (attenzione alla memoria del controllo). 2° ≈ 180 blocchi per giro.</td></tr>
+</table>
+<p>Il programma è <b>incrementale</b> e termina di nuovo nel punto di partenza (somma U = 0, W = 0). Nell'intestazione il punto di partenza è indicato come commento
+(X Ø, Z, C0). Per provare basta posizionare la fresa più avanti in aria – tutto il percorso si svolge spostato di questa distanza.</p>
+<div class="achtung">Solo il percorso di fresatura – senza controllo collisioni con attrezzatura e portautensile, senza verifica dei dati di taglio.
+Simulare sempre prima, poi provare in aria con avanzamento ridotto.</div>
+
+<h3>Cava sul mantello (cava elicoidale) → sottoprogramma DIN/ISO</h3>
+<p>Per cave che corrono sulla circonferenza di un albero – dritte, poi avvolte, di nuovo dritte (cava a camma, cava elicoidale) –
+il viewer ricava dal modello la <b>linea mediana della cava</b> e la emette come percorso Z/C. Il risultato è come un
+sottoprogramma Mazak generato dal CAM: <b>G01, poi solo blocchi con W (Z) e H (C in gradi) incrementali</b>, passi uguali,
+alla fine <b>M99</b>. Così la cava funziona anche senza l'opzione per movimenti simultanei nella parte Mazatrol.</p>
+<p class="bild"><img src="bilder/wendelnut.png" width="380"></p>
+<p><b>Come:</b> cliccare il <b>fondo della cava</b> – meglio aggiungere con <b>Ctrl</b> anche le due pareti (così è più
+preciso) → <b>Pezzo tornito → Fresatura → «Cava sul mantello (cava elicoidale) → sottoprogramma DIN/ISO»</b>. La linea arancione nella vista è il
+centro cava trovato, i punti rossi sono inizio e fine. → <b>Salva come .EIA</b>.</p>
+<p class="bild"><img src="bilder/wendelnut_dialog.png" width="560"></p>
+<table>
+<tr><th>Impostazione</th><th>Significato</th></tr>
+<tr><td>Ø fresa</td><td>Vuoto (= larghezza cava): una passata al centro. Se la fresa è più stretta della cava, il programma fresa prima il centro e poi giri intorno alla cava – con un semicerchio attorno a entrambe le estremità – finché tutta la larghezza è svuotata; distanza tra i giri al massimo 90 % del Ø fresa. Una fresa più larga della cava viene segnalata in rosso.</td></tr>
+<tr><td>Avvicinamento e allontanamento radiale in X</td><td>Standard: la fresa sta sopra il punto di partenza alla distanza di sicurezza sopra il mantello, affonda radialmente con l'avanzamento di affondo (<b>G01 U−…</b>) fino al fondo cava, fresa il percorso ed esce alla fine con <b>G00 U+…</b>. Senza spunta il programma inizia e finisce alla profondità del fondo – allora il programma chiamante deve avvicinare e allontanare.</td></tr>
+<tr><td>Lunghezza del passo sul percorso</td><td>lunghezza di un blocco. Viene adattata leggermente in modo che tutti i passi siano uguali e la fine sia raggiunta esattamente. 0,2288 mm danno ad es. circa 450 blocchi con Ø40 e cava da 95 mm.</td></tr>
+<tr><td>Lunghezza del passo misurata sul Ø</td><td>su quale diametro si misura il passo. Standard è il Ø del mantello, come fanno i sistemi CAM. Per il fondo cava inserire il suo Ø.</td></tr>
+<tr><td>W negativo</td><td>Z0 sulla faccia, nel materiale negativo (usuale su Mazak).</td></tr>
+<tr><td>Fresare dall'altra estremità</td><td>inizia dall'altra estremità della cava; W e H cambiano segno.</td></tr>
+<tr><td>Invertire il senso di rotazione C</td><td>se la macchina conta C al contrario rispetto al modello: H riceve il segno opposto.</td></tr>
+<tr><td>Z/C assoluti</td><td>invece di W/H vengono emessi valori Z e C assoluti.</td></tr>
+<tr><td>Linea mediana come CSV</td><td>tutti i punti (Z, C, X Ø) come tabella, ad es. per controllarli in Excel.</td></tr>
+</table>
+<p>Nell'intestazione del programma ci sono come commento il <b>punto di partenza</b> (X Ø sul fondo cava, Z, C), la larghezza cava, la lunghezza in Z e la
+rotazione in C. Posizionarsi lì (fresa radiale, punta alla profondità del fondo), poi richiamare il sottoprogramma. Le somme di
+W e H tornano esattamente, anche con 6 decimali. La larghezza cava è il Ø fresa – il programma percorre solo il centro.</p>
+<div class="achtung">Solo il percorso del centro cava – senza avvicinamento, affondo, incremento e controllo collisioni. Prima simulare, poi
+provare in aria (fresa davanti alla faccia frontale) con avanzamento ridotto.</div>
+
+<h3>Smusso su tasca / cava (fresa conica) → sottoprogramma DIN/ISO</h3>
+<p>Funziona per tasche tonde e fori come per <b>asole / cave longitudinali</b> e altre tasche che entrano nel
+mantello dall'alto: la fresa percorre tutto il profilo – archi e rette. Basta cliccare <i>una</i> faccia della
+cava (parete o fondo) o uno spigolo del bordo; le altre facce il viewer le trova da solo.</p>
+<p>In una tasca tonda o un foro dall'alto nel mantello il bordo superiore è curvo: in direzione assiale sta sul
+diametro pieno, ai lati più in basso. Se la fresa conica percorre un cerchio piatto, lo smusso diventa irregolare – pieno davanti e dietro,
+quasi nulla ai lati. Il viewer prende dal modello la vera altezza dello spigolo tutto intorno e fa seguire X, così
+lo smusso sulla parete ha ovunque la stessa profondità.</p>
+<p><b>Come:</b> cliccare parete, fondo o bordo superiore della tasca/cava → <b>Pezzo tornito → Fresatura → «Smusso su tasca / cava …»</b>.
+Inserire larghezza smusso e fresa conica (Ø, angolo della punta, Ø punta, lunghezza libera) → <b>Calcolare + verificare</b>.</p>
+<table>
+<tr><th>Assi</th><th>Movimento</th></tr>
+<tr><td>C fisso – Y/Z</td><td>C resta sulla posizione della tasca, la fresa resta parallela all'asse della tasca; cerchio in Y/Z, X segue lo spigolo: <b>G01 X Y Z</b>.</td></tr>
+<tr><td>Y = 0 – C/Z</td><td>Il mandrino ruota, la fresa punta sempre verso il centro di rotazione e si inclina verso la parete della tasca (l'angolo è nella finestra). X è ricalcolato in modo che la profondità dello smusso sia comunque giusta ovunque: <b>G01 X Z C</b>.</td></tr>
+</table>
+<p><b>Controllo collisioni:</b> cono e gambo (come cilindro Ø D fino alla lunghezza libera) vengono verificati in ogni punto del percorso contro
+tutte le altre facce del pezzo – ad es. contro uno spallamento vicino o il fondo della tasca. Verde = spazio in mm,
+rosso = collisione con faccia, profondità e posizione; i punti di contatto compaiono rossi nella vista. <b>Cercare la fresa più grande</b>
+prova Ø più piccoli e indica la fresa più grande che entra. Il <b>punto di contatto sul cono</b> viene scelto automaticamente in modo che
+resti più spazio possibile (più in alto sul cono = fresa più vicina al centro della tasca, ma punta più in basso).</p>
+<p><b>Distanza di sicurezza punta ↔ fondo</b> (standard 0,5 mm): la punta della fresa resta sempre almeno a questa distanza dal
+fondo della tasca. Più la tasca è bassa, più in basso sul cono sta il punto di contatto – la fresa lavora di più con
+la punta. Se anche così non c'è spazio, il viewer segnala «Tasca troppo poco profonda per questa fresa». La finestra mostra la
+distanza effettiva della punta dal fondo.</p>
+<p><b>Larghezza smusso in alto:</b> la profondità dello smusso vale sulla parete. Quanto diventa largo lo smusso in alto sul mantello è indicato come
+«Larghezza smusso in alto sul mantello min … max» nella finestra – sulla superficie curva non è uguale ovunque. Con
+<b>▶ Mostra fresatura</b> lo smusso compare in turchese chiaro sullo spigolo fin dove la fresa è già passata; così si vede in anticipo
+come sarà il pezzo alla fine.</p>
+<p><b>Avvicinamento e allontanamento come il ciclo Mazak:</b> la fresa si porta sopra il <b>centro della tasca</b> alla distanza di sicurezza,
+affonda lì in X fino alla profondità (avanzamento di affondo) e si avvicina al profilo con un <b>semicerchio tangenziale</b> – quindi entra dolcemente nel
+materiale, senza segni sullo spigolo. Dopo il profilo (più sovrapposizione) torna verso l'interno con un semicerchio, poi esce in X.
+Nelle asole l'inizio è al centro di un tratto rettilineo. Il raggio del semicerchio è nell'intestazione del programma.</p>
+<div class="achtung">La verifica è solo contro il pezzo, non contro mandrino, portautensile o macchina.
+Verificare in macchina i segni di C e Y – provare prima in aria.</div>
+
+<h3>▶ Mostra fresatura (dimostrazione)</h3>
+<p>Una fresa percorre il tracciato nella vista e il materiale (bronzo) scompare pezzo per pezzo – utile per spiegare e
+per verificare se il percorso raggiunge tutto. Il pezzo resta fermo, la fresa si muove intorno.</p>
+<p class="bild"><img src="bilder/simulation.png" width="820"></p>
+<table>
+<tr><th>Elemento</th><th>Come avviare</th><th>Quale percorso</th></tr>
+<tr><td>Tasca anulare nella faccia frontale</td><td>nella finestra «Tasca anulare …» su <b>▶ Mostra fresatura</b></td><td>esattamente il percorso del programma .EIA (elica)</td></tr>
+<tr><td>Cava sul mantello (cava elicoidale)</td><td>nella finestra «Cava sul mantello …» su <b>▶ Mostra fresatura</b></td><td>esattamente il percorso del programma .EIA (centro cava)</td></tr>
+<tr><td>Cava, chiave, piano</td><td>cliccare l'elemento (vista o tabella) → <b>Pezzo tornito → Fresatura → «▶ Mostra fresatura …»</b></td><td>percorso dimostrativo: a strati zigzag + profilo. Ø fresa, incremento e passo regolabili.</td></tr>
+</table>
+<p><b>Strategia:</b> <b>Spirale dall'interno verso l'esterno</b> (standard, consigliata) – affondo al centro a distanza
+dalle pareti, poi verso l'esterno parallelo al profilo; l'ultimo giro segue il profilo. <b>Spirale dall'esterno verso
+l'interno</b> – primo giro sul profilo, poi verso l'interno. <b>Zigzag + profilo</b> – passate avanti e indietro, poi un giro sul
+profilo. La spirale richiede di solito circa metà del percorso.</p>
+<p><b>Sgrossatura e finitura (cava, chiave, piano):</b> per la sgrossatura inserire il <b>sovrametallo di finitura parete</b> (per lato)
+e il <b>sovrametallo di finitura fondo</b>, ad es. 0,1 / 0,1 – la fresa di sgrossatura resta a questa distanza da parete e fondo.
+Appena finita la sgrossatura, il sovrametallo rimasto è mostrato in <b style="color:#1f9a4a">verde</b>; i punti che
+la fresa di sgrossatura non ha raggiunto involontariamente in <b style="color:#b00020">rosso</b>. Con <b>«Finitura con 2ª fresa»</b> segue poi la fresa di finitura: prima il fondo a misura
+una volta (solo dove il giro sulla parete non lo prende comunque – in una cava stretta solo la linea mediana), poi
+verticalmente nella cava già aperta, fino alla parete, <b>un giro lungo la parete</b>, indietro e fuori. La parete in una passata
+su tutta la profondità o con un proprio incremento di finitura.
+All'attivazione vengono proposti 0,3 sulla parete e 0,2 sul fondo. In alto nella finestra si vede se si sta sgrossando
+o finendo.</p>
+<p><b>Affondo:</b> le frese che non tagliano al centro non devono affondare verticalmente nel pieno. Per questo è impostato
+<b>a pendolo</b>: la fresa affonda dall'altezza del materiale esattamente con l'<b>angolo di affondo</b> (standard 3°)
+in obliquo fino alla profondità dello strato. La lunghezza di rampa necessaria è incremento ÷ tan(angolo) – con 1 mm e 3° circa 19 mm, con 3,6° circa
+16 mm – ed è indicata nella finestra. Con la spirale dall'interno la rampa corre sulla linea mediana: in una cava per linguetta da un
+centro all'altro. Se il tratto non basta, torna indietro (pendolo); su un giro chiuso la rampa continua
+semplicemente tutto intorno. Con <b>Elica</b> affonda in modo circolare – come il
+ciclo Mazak di fresatura tornado. Se all'ingresso non c'è spazio per il cerchio, il viewer cerca il punto più vicino con
+spazio e poi si porta in profondità all'inizio del percorso. Se la cava è troppo stretta anche per questo, in quel punto affonda
+a pendolo; ciò viene indicato nella finestra. Scegliere <b>verticale</b> solo se la fresa taglia al centro.</p>
+<p><b>Fresa troppo grande?</b> Se la fresa non entra affatto (ad es. Ø8 in una cava larga 5 mm), compare un
+messaggio rosso con la fresa più grande che ha ancora spazio. Se entra ma non raggiunge tutti i punti (angoli o
+strettoie più piccoli della fresa), dopo «Ricalcolare il percorso» compare una riga rossa di <b>Attenzione</b> con la superficie che
+rimane. Il sovrametallo voluto non conta. Con <b>⏭ Fine</b> si vedono i residui in bronzo nella vista.</p>
+<p>In macchina gli stessi valori sono nell'unità di fresatura Mazatrol: sovrametallo in basso e laterale nell'unità,
+più una riga utensile ciascuna per sgrossatura e finitura con propri dati di taglio. La dimostrazione mostra solo la sequenza;
+velocità e avanzamento non contano.</p>
+<p>Pulsanti: <b>▶ Avvio / ⏸ Pausa</b>, <b>⟲ Nuovo</b> (materiale di nuovo pieno), <b>⏭ Fine</b> (tutto in una volta), cursore <b>Velocità</b>.
+In basso si vede quanta percentuale è già svuotata. Ciò che alla fine resta in bronzo non è raggiungibile dalla fresa
+(ad es. angoli su pareti inclinate nella tasca anulare).</p>
+<div class="achtung">Solo una dimostrazione – nessun calcolo di asportazione, forze di taglio o collisioni con attrezzatura e portautensile.
+Per cave e chiavi non viene emesso alcun programma; lì la fresa affonda verticalmente a scopo illustrativo.</div>
+
+<a name="werkzeug"></a>
+<h2>15 Utensile: quale inserto va bene?</h2>
+<p class="bild"><img src="bilder/d_werkzeug.png" width="820"></p>
+<p>Se il profilo scende nella direzione di avanzamento (cono, raggio, spallamento), l'inserto deve avere abbastanza spazio dietro. Questo
+spazio è l'<b>angolo del tagliente secondario κ' = 180° − κr − ε</b>. Deve essere maggiore dell'angolo di discesa δ del profilo
+(il viewer aggiunge 2° di sicurezza).</p>
+<table>
+<tr><th>Inserto</th><th>Angolo di punta ε</th><th>Angolo di registrazione κr</th><th>κ' (pendenza massima ammessa)</th></tr>
+<tr><td>CNMG</td><td>80°</td><td>95°</td><td>5°</td></tr>
+<tr><td>TNMG</td><td>60°</td><td>93°</td><td>27°</td></tr>
+<tr><td>DNMG</td><td>55°</td><td>93°</td><td>32°</td></tr>
+<tr><td>VBMT</td><td>35°</td><td>93°</td><td>52°</td></tr>
+<tr><td>VBMT</td><td>35°</td><td>72,5°</td><td>72,5°</td></tr>
+</table>
+<p><b>Pezzo tornito → Utensile</b>: in alto scegliere profilo esterno/interno, direzione di avanzamento e il tuo inserto. La tabella mostra per ogni
+elemento quanto scende in −Z e +Z e quale inserto serve almeno. <b>Rosso</b> = non raggiungibile con il tuo inserto.
+Il pulsante <b>Mostrare i punti non raggiungibili</b> evidenzia queste facce nella vista. In basso ci sono anche il massimo
+<b>raggio di punta</b> ammesso (a causa dei raccordi concavi) e la massima <b>larghezza di troncatura</b>.</p>
+<p class="bild"><img src="bilder/werkzeug.png" width="820"></p>
+<div class="tipp"><b>90°</b> significa faccia piana o spallamento: in questa direzione nessun inserto di tornitura longitudinale arriva – tornire dalla
+direzione opposta, sfacciare o usare un utensile per gole.</div>
+
+<a name="fragen"></a>
+<h2>16 Domande frequenti</h2>
+<table>
+<tr><th>Domanda</th><th>Risposta</th></tr>
+<tr><td>Non vedo il punto rosso.</td><td>Attivare le annotazioni (<kbd>O</kbd>). Verificare che giri la versione più recente (barra del titolo). Per fori nascosti ruotare il pezzo.</td></tr>
+<tr><td>Non riesco a cliccare il punto rosso.</td><td>Disattivare la trasparenza (<kbd>G</kbd>) – nella vista vetro vengono sempre selezionate le facce.</td></tr>
+<tr><td>Il valore ha il segno sbagliato.</td><td>Il viewer conta Z positivo verso l'interno del pezzo. In macchina Z (e B) possono essere negativi.</td></tr>
+<tr><td>Le tabelle del pezzo tornito sono vuote.</td><td>Lo Z dello zero pezzo non è sull'asse longitudinale: scheda Zero pezzo → <b>Tornio (Z = lunghezza)</b>.</td></tr>
+<tr><td>Quanto sono precisi i valori?</td><td>Diametri, raggi, angoli e posizioni sono calcolati dalla geometria CAD esatta, non dall'immagine sullo schermo.</td></tr>
+<tr><td>Con <kbd>Stamp</kbd> si apre lo strumento di cattura di Windows invece del viewer.</td><td>Windows 11 usa il tasto da sé: Impostazioni → Accessibilità → Tastiera → disattivare «Usa il tasto Stamp per aprire la cattura dello schermo». Oppure assegnare a «Ritaglio schermo» un altro tasto in Proprietà / Aiuto → Assegnazione tasti.</td></tr>
+<tr><td>Quale versione è in uso?</td><td>Pulsante <b>i</b> in alto a destra o barra del titolo.</td></tr>
+<tr><td>Come cambio la lingua?</td><td>Pulsante con la bandiera in alto a destra → scegliere la lingua → riavviare. Correggere i testi o aggiungere una nuova lingua: nello stesso menu <b>Modifica lingue …</b></td></tr>
+</table>
+
+<a name="tasten"></a>
+<h2>17 Tutti i tasti</h2>
+<p>Ogni tasto si può cambiare in <b>Proprietà / Aiuto → Assegnazione tasti</b>.</p>
+<!--TASTEN-->
+
+<p class="unter" style="margin-top:24px">3D Viewer · © 2026 Christian Diezinger · github.com/Rabenstaub · Licenza MIT</p>
+</body>
+</html>

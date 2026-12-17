@@ -83,6 +83,7 @@ from OpenGL import GL
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import s3d_core as core
+import i18n
 from s3d_core import fmt
 
 APP_NAME = "3D Viewer"
@@ -236,6 +237,7 @@ QStatusBar { background:#cfc9bf; }
 QGroupBox { border:1px solid #b5ada1; margin-top:10px; padding-top:6px; }
 QGroupBox::title { subcontrol-origin: margin; left:8px; padding:0 3px; }
 QToolButton#aboutButton { border-radius:12px; padding:0; color:#6e665d; font-style:italic; font-weight:bold; }
+QToolButton#helpButton, QToolButton#langButton { padding:2px 8px; font-weight:bold; }
 """
 
 
@@ -325,6 +327,13 @@ QToolButton#aboutButton { background: rgba(255,255,255,0.5); color:#8a97ad; bord
     border-radius:12px; padding:0; font-family:Georgia,"Times New Roman",serif; font-style:italic;
     font-weight:600; font-size:11pt; }
 QToolButton#aboutButton:hover { color:#1d4fb8; background:#ffffff; border:1px solid #8fb6ff; }
+QToolButton#helpButton { background:#e8f1ff; color:#1d4fb8; border:1px solid #8fb6ff; border-radius:6px;
+    padding:3px 10px; font-weight:bold; }
+QToolButton#helpButton:hover { background:#ffffff; }
+QToolButton#langButton { background: rgba(255,255,255,0.6); border:1px solid #d9e3f1; border-radius:6px;
+    padding:2px 6px; }
+QToolButton#langButton:hover { background:#ffffff; border:1px solid #8fb6ff; }
+QToolButton#langButton::menu-indicator { image:none; width:0; }
 """
 
 THEME = THEME_GLASS
@@ -1887,10 +1896,14 @@ class ManualDialog(QtWidgets.QWidget):
             self.tb.setHtml("<p>Handbuch nicht gefunden – der Ordner <b>hilfe</b> fehlt neben dem Programm.</p>"
                             + win.help_html())
             return
-        html = open(os.path.join(self.dir, "handbuch.html"), encoding="utf-8").read()
+        fn = f"handbuch_{i18n.LANG}.html"
+        if not os.path.isfile(os.path.join(self.dir, fn)):
+            fn = "handbuch.html"
+        self.html_file = fn
+        html = open(os.path.join(self.dir, fn), encoding="utf-8").read()
         html = html.replace("<!--TASTEN-->", win.keys_table_html())
-        html = html.replace("3D Viewer – Handbuch</h1>", f"3D Viewer – Handbuch <span style='color:#6b7890; "
-                            f"font-size:11pt; font-weight:400'>Version {APP_VERSION}</span></h1>", 1)
+        html = html.replace("</h1>", f" <span style='color:#6b7890; font-size:11pt; font-weight:400'>"
+                            f"Version {APP_VERSION}</span></h1>", 1)
         self.html = html
         self.tb.setSearchPaths([self.dir])
         self.tb.document().setMetaInformation(QtGui.QTextDocument.MetaInformation.DocumentUrl,
@@ -2277,6 +2290,27 @@ class MainWindow(QtWidgets.QMainWindow):
         sp.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Preferred)
         sp.setStyleSheet("background:transparent;")
         tb.addWidget(sp)
+        # gut sichtbarer Hilfe-Knopf (öffnet das Handbuch, wie F1)
+        self.btn_help = QtWidgets.QToolButton()
+        self.btn_help.setObjectName("helpButton")
+        self.btn_help.setText("❓ Hilfe")
+        self.btn_help.setToolTip("Handbuch mit Bildern öffnen (F1)")
+        self.btn_help.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_help.clicked.connect(self.open_manual)
+        tb.addWidget(self.btn_help)
+        # Sprache: Fahne + Name, Klick öffnet die Liste aller Sprachen
+        self.btn_lang = QtWidgets.QToolButton()
+        self.btn_lang.setObjectName("langButton")
+        self.btn_lang.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_lang.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.btn_lang.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.btn_lang.setIconSize(QtCore.QSize(27, 18))
+        self.btn_lang.setToolTip("Sprache wählen")
+        self.lang_menu = QtWidgets.QMenu(self.btn_lang)
+        self.lang_menu.aboutToShow.connect(self._fill_lang_menu)
+        self.btn_lang.setMenu(self.lang_menu)
+        self._update_lang_button()
+        tb.addWidget(self.btn_lang)
         self.btn_about = QtWidgets.QToolButton()
         self.btn_about.setObjectName("aboutButton")
         self.btn_about.setText("i")
@@ -2575,6 +2609,8 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def _resize_tables(self):
         for t in self.findChildren(QtWidgets.QTableWidget):
+            if t.property("keepColumns"):
+                continue
             t.resizeColumnsToContents()
             t.horizontalHeader().setStretchLastSection(True)
             t.verticalHeader().setDefaultSectionSize(int(t.fontMetrics().height() * 1.55) + 4)
@@ -2611,6 +2647,8 @@ class MainWindow(QtWidgets.QMainWindow):
             z = 100
         target.setStyleSheet("" if z == 100 else f"QWidget {{ font-size:{self.font_pt * z / 100.0:.1f}pt; }}")
         for t in target.findChildren(QtWidgets.QTableWidget):
+            if t.property("keepColumns"):
+                continue
             QtCore.QTimer.singleShot(0, lambda t=t: (t.resizeColumnsToContents(),
                                                      t.horizontalHeader().setStretchLastSection(True),
                                                      t.verticalHeader().setDefaultSectionSize(
@@ -3173,9 +3211,10 @@ class MainWindow(QtWidgets.QMainWindow):
             k = a.shortcut().toString(QtGui.QKeySequence.SequenceFormat.NativeText) if a is not None else ""
             if not k:
                 continue
-            k = k.replace("Space", "Leertaste").replace("Ctrl", "Strg").replace("Shift", "Umschalt")
+            if i18n.LANG == "de":
+                k = k.replace("Space", "Leertaste").replace("Ctrl", "Strg").replace("Shift", "Umschalt")
             bg = " style='background:#f3f7fd'" if i % 2 else ""
-            h += f"<tr{bg}><td width='42%' style='color:#6b7890'>{text}</td><td><b>{k}</b></td></tr>"
+            h += f"<tr{bg}><td width='42%' style='color:#6b7890'>{i18n.tr(text)}</td><td><b>{k}</b></td></tr>"
             i += 1
         return h + "</table>"
 
@@ -3201,16 +3240,19 @@ class MainWindow(QtWidgets.QMainWindow):
             if a is None:
                 return ""
             k = a.shortcut().toString(QtGui.QKeySequence.SequenceFormat.NativeText)
+            if i18n.LANG != "de":
+                return k
             return k.replace("Space", "Leertaste").replace("Ctrl", "Strg").replace("Shift", "Umschalt")
+        T = i18n.tr
 
         def table(rows):
             h = "<table cellspacing=0 cellpadding=4 width='100%'>"
             for i, (a, b) in enumerate(rows):
                 bg = " style='background:#f3f7fd'" if i % 2 else ""
-                h += f"<tr{bg}><td width='42%' style='color:#6b7890'>{a}</td><td><b>{b}</b></td></tr>"
+                h += f"<tr{bg}><td width='42%' style='color:#6b7890'>{T(a)}</td><td><b>{T(b)}</b></td></tr>"
             return h + "</table>"
 
-        H = lambda t: f"<h3 style='color:#1d4fb8; margin:14px 0 4px 0'>{t}</h3>"
+        H = lambda t: f"<h3 style='color:#1d4fb8; margin:14px 0 4px 0'>{T(t)}</h3>"
         h = (f"<div style='font-size:large; font-weight:700'><span style='color:#1f6fe5'>3D</span> VIEWER "
              f"<span style='color:#6b7890; font-weight:400'>– Hilfe (Version {APP_VERSION})</span></div>"
              "<p style='color:#4c5a73'>Tipp: Rechtsklick (ohne Ziehen) ins 3D-Bild öffnet ein Menü mit allen "
@@ -3656,6 +3698,57 @@ class MainWindow(QtWidgets.QMainWindow):
                 act.blockSignals(True)
                 act.setChecked(dock.isVisible())
                 act.blockSignals(False)
+
+    # ------------------------------------------------------------ Sprache
+    def _update_lang_button(self):
+        code = i18n.LANG
+        for c, name, flag in i18n.languages():
+            if c == code:
+                self.btn_lang.setIcon(i18n.flag_icon(flag, c))
+                self.btn_lang.setText(name)
+                return
+        self.btn_lang.setText(code)
+
+    def _fill_lang_menu(self):
+        m = self.lang_menu
+        m.clear()
+        for code, name, flag in i18n.languages():
+            a = QtGui.QAction(i18n.flag_icon(flag, code), name, m)
+            a.setCheckable(True)
+            a.setChecked(code == i18n.LANG)
+            a.triggered.connect(lambda _=False, c=code: self.set_language(c))
+            m.addAction(a)
+        m.addSeparator()
+        m.addAction("Sprachen bearbeiten …", self.edit_languages)
+
+    def set_language(self, code):
+        if code == i18n.LANG:
+            return
+        self.settings.setValue("language", code)
+        self.settings.sync()
+        names = {c: n for c, n, _ in i18n.languages()}
+        r = QtWidgets.QMessageBox.question(
+            self, APP_NAME, f"{names.get(code, code)}\n\n" + "Die Sprache wird nach einem Neustart übernommen. "
+            "Jetzt neu starten?")
+        if r == QtWidgets.QMessageBox.StandardButton.Yes:
+            self.restart()
+
+    def restart(self):
+        args = [a for a in sys.argv[1:] if not os.path.isfile(a)]
+        mp = getattr(self, "model_path", None)
+        if mp and os.path.isfile(mp):
+            args = [mp] + args
+        if getattr(sys, "frozen", False):
+            prog, pargs = sys.executable, args
+        else:
+            prog, pargs = sys.executable, [os.path.abspath(sys.argv[0])] + args
+        if QtCore.QProcess.startDetached(prog, pargs):
+            self.close()
+            QtWidgets.QApplication.quit()
+
+    def edit_languages(self):
+        dlg = i18n.LanguageEditor(self, i18n.LANG if i18n.LANG != "de" else None)
+        dlg.exec()
 
     def show_about(self):
         dlg = QtWidgets.QDialog(self)
@@ -6941,6 +7034,7 @@ def main():
     app = QtWidgets.QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setStyle("Fusion")
+    i18n.install(str(QtCore.QSettings("privat", "S3DViewer").value("language", "de")))
     base = os.path.dirname(os.path.abspath(sys.argv[0] or __file__))
     for ico in (os.path.join(getattr(sys, "_MEIPASS", base), "S3D_Viewer.ico"), os.path.join(base, "S3D_Viewer.ico")):
         if os.path.isfile(ico):

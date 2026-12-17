@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>3D Viewer – Manual</title>
+<style>
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; color: #1e2530; background: #ffffff; max-width: 980px; margin: 0 auto; padding: 8px 18px; line-height: 1.45; }
+h1 { color: #1d4fb8; font-size: 20pt; margin: 6px 0 4px 0; }
+h2 { color: #1d4fb8; font-size: 15pt; margin: 26px 0 6px 0; border-bottom: 2px solid #c9d6ef; padding-bottom: 3px; }
+h3 { color: #24324a; font-size: 12pt; margin: 16px 0 4px 0; }
+p { margin: 4px 0 8px 0; }
+table { border-collapse: collapse; margin: 6px 0 10px 0; }
+td, th { border: 1px solid #c9d1de; padding: 4px 8px; vertical-align: top; }
+th { background: #e8eef9; text-align: left; }
+.tipp { background: #eef6ee; border-left: 4px solid #1a8a3a; padding: 6px 10px; margin: 8px 0; }
+.achtung { background: #fff3e6; border-left: 4px solid #e07800; padding: 6px 10px; margin: 8px 0; }
+.bild { margin: 8px 0 4px 0; }
+.unter { color: #6b7890; font-size: 9pt; margin-top: 0; }
+.toc a { text-decoration: none; color: #1d4fb8; }
+kbd { background: #f1f3f7; border: 1px solid #b9c2d0; border-radius: 3px; padding: 0 4px; font-family: Consolas, monospace; }
+</style>
+</head>
+<body>
+
+<a name="start"></a>
+<h1>3D Viewer – Manual</h1>
+<p>O 3D Viewer abre <b>arquivos .s3d</b> (exportação 3D do CAD) e extrai tudo o que é preciso para a preparação do trabalho em tornos
+e centros de torneamento-fresamento: diâmetros, comprimentos, raios, cones, canais, furos com o ponto de entrada para a máquina, roscas,
+rasgos e faces de chave.</p>
+<div class="achtung"><b>Importante:</b> tolerâncias, ajustes e indicações de rugosidade não estão no arquivo 3D.
+Para a produção vale sempre o desenho válido – o visualizador ajuda a ler e verificar.</div>
+<p class="unter">As imagens deste manual mostram a interface em alemão; os botões estão nos mesmos lugares.</p>
+
+<h3>Conteúdo</h3>
+<table class="toc">
+<tr><td><a href="#erste">1 Primeiros passos</a></td><td><a href="#bohrungen">9 Furos, escareado, ponta da broca</a></td></tr>
+<tr><td><a href="#ansicht">2 Vista e exibição</a></td><td><a href="#eintritt">10 Ponto de entrada (ponto vermelho)</a></td></tr>
+<tr><td><a href="#messen">3 Selecionar e medir</a></td><td><a href="#ausmittig">11 Furos fora do centro (Y)</a></td></tr>
+<tr><td><a href="#nullpunkt">4 Ponto zero e coordenadas</a></td><td><a href="#bohrbild">12 Padrão de furos (círculo de furação, ângulo C)</a></td></tr>
+<tr><td><a href="#massliste">5 Peça torneada: lista de cotas</a></td><td><a href="#gewinde">13 Roscas</a></td></tr>
+<tr><td><a href="#kontur">6 Peça torneada: contorno, DXF, código G</a></td><td><a href="#fraesen">14 Fresamento: rasgo, face de chave</a></td></tr>
+<tr><td><a href="#radius">7 Raios, cones, canto vivo</a></td><td><a href="#werkzeug">15 Ferramenta: qual pastilha serve?</a></td></tr>
+<tr><td><a href="#einstich">8 Canais e alívios</a></td><td><a href="#fragen">16 Perguntas frequentes · 17 Todas as teclas</a></td></tr>
+</table>
+
+<a name="erste"></a>
+<h2>1 Primeiros passos</h2>
+<p><b>Abrir arquivo:</b> botão <b>Abrir</b> (<kbd>Ctrl</kbd>+<kbd>O</kbd>) ou simplesmente arrastar o arquivo .s3d para a janela.
+Para testar, a pasta <b>demo</b> contém peças inventadas, p. ex. <b>Demo_Welle.s3d</b> e <b>Demo_Indexbolzen.s3d</b>.</p>
+<p class="bild"><img src="bilder/uebersicht.png" width="820"></p>
+<p class="unter">Em cima os botões, à esquerda os dados da peça (modelo, parâmetros, features, faces), no meio a vista 3D,
+à direita a análise (medição, ponto zero, furos, roscas, peça torneada).</p>
+<table>
+<tr><th>O quê?</th><th>Como</th></tr>
+<tr><td>Girar a peça</td><td>manter o botão esquerdo pressionado e arrastar (mais fino com <kbd>Ctrl</kbd>)</td></tr>
+<tr><td>Deslocar</td><td>arrastar com o botão direito</td></tr>
+<tr><td>Zoom</td><td>roda do mouse (mais fino com <kbd>Shift</kbd>, em direção ao cursor com <kbd>Ctrl</kbd>) ou arrastar com o botão do meio</td></tr>
+<tr><td>Girar em torno do eixo longitudinal</td><td><kbd>Alt</kbd> + roda do mouse (5° por clique)</td></tr>
+<tr><td>Pontos ligados/desligados (pontos vermelhos, centros azuis)</td><td><kbd>U</kbd> ou botão “Pontos”</td></tr>
+<tr><td>Selecionar toda a borda superior de um rasgo/bolsão (antes clicar no fundo ou numa parede)</td><td><kbd>V</kbd> · clique direito “Selecionar a borda superior deste rasgo/bolsão” · botão em Peça torneada → Fresamento</td></tr>
+<tr><td>Interface maior/menor</td><td><kbd>AltGr</kbd> + roda do mouse</td></tr>
+<tr><td>Texto maior/menor só na janela sob o mouse (análise, dados, vistas de detalhe, “Mostrar fresamento”, bolsão anular, rasgo helicoidal, opções …)</td><td><kbd>Ctrl</kbd> + roda do mouse · voltar a 100 %: <kbd>Ctrl</kbd> + clique da roda</td></tr>
+<tr><td>Definir centro de rotação</td><td>clique duplo na peça</td></tr>
+<tr><td>Mostrar a peça inteira</td><td>botão <b>Ajustar à janela</b></td></tr>
+<tr><td>Menu com todas as funções</td><td>clique direito (sem arrastar) na vista 3D</td></tr>
+<tr><td>Redefinir tudo</td><td>botão <b>Redefinir</b></td></tr>
+<tr><td>Trocar o idioma</td><td>botão com a bandeira em cima à direita ao lado do <b>i</b> – o programa reinicia no idioma escolhido</td></tr>
+</table>
+<div class="tipp"><b>Manual ao lado do visualizador:</b> a janela do manual (<kbd>F1</kbd> ou botão <b>Ajuda</b>) é uma janela própria.
+Você pode deixá-la aberta, arrastá-la para um segundo monitor e mantê-la acima do visualizador com <b>📌 Sempre na frente</b> – assim lê
+e testa ao mesmo tempo. O programa lembra tamanho, posição e o alfinete.</div>
+
+<a name="ansicht"></a>
+<h2>2 Vista e exibição</h2>
+<table>
+<tr><th>Botão</th><th>Efeito</th></tr>
+<tr><td><b>Iso, Frente, Trás, Cima, Baixo, Esquerda, Direita</b></td><td>Direções de vista padrão. <b>Normal a</b> = olhar perpendicular à face selecionada.</td></tr>
+<tr><td><b>Corte</b> (<kbd>S</kbd>)</td><td>Corte longitudinal → transversal → desligado. Deslocar com <kbd>Shift</kbd>+roda ou setas, inclinar com <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+roda.</td></tr>
+<tr><td><b>Transparente</b> (<kbd>G</kbd>)</td><td>Vista de vidro: furos e canais internos visíveis. Neste modo não é possível clicar em pontos.</td></tr>
+<tr><td><b>Arame</b></td><td>somente arestas (vista de linhas) – cliques selecionam vértices e arestas.</td></tr>
+<tr><td><b>Roscas coloridas</b></td><td>área com rosca verde, pré-furo sem rosca laranja.</td></tr>
+<tr><td><b>Ignorar cores</b> (<kbd>Y</kbd>)</td><td>cinza uniforme em vez das cores do CAD.</td></tr>
+<tr><td><b>Caixa</b></td><td>dimensões externas / bruto como caixa.</td></tr>
+<tr><td><b>Anotações</b> (<kbd>O</kbd>)</td><td>notas de rosca e pontos de entrada vermelhos ligados/desligados. Clique direito → “Mostrar anotações por tipo” para tipos individuais.</td></tr>
+<tr><td><b>Padrão de furos</b> (<kbd>Ctrl</kbd>+<kbd>B</kbd>)</td><td>círculos de furação e ângulos de todos os furos.</td></tr>
+<tr><td><b>Painel esquerdo / direito</b></td><td>mostrar e ocultar os painéis laterais.</td></tr>
+<tr><td><b>Tela cheia</b> (<kbd>F11</kbd>)</td><td>só a vista 3D na tela inteira – sem barras e painéis. <kbd>F11</kbd> de novo (ou <kbd>Esc</kbd>, se nada estiver selecionado) restaura tudo.</td></tr>
+<tr><td><b>Recorte de tela</b> (<kbd>Print</kbd>)</td><td>congela a janela – arrastar um retângulo com o mouse (clique sem arrastar = janela inteira, <kbd>Esc</kbd> = cancelar). A imagem fica na <b>área de transferência</b> (p. ex. colar no Teams ou num e-mail com <kbd>Ctrl</kbd>+<kbd>V</kbd>). Depois o visualizador pergunta se deve salvar também como PNG/JPG.</td></tr>
+<tr><td><b>Qualidade</b></td><td>quão finas as superfícies curvas são exibidas (os valores medidos são sempre calculados com exatidão).</td></tr>
+<tr><td><b>Eixo travado</b> / <b>Rotação Z</b></td><td>girar só em torno de um eixo – prático para eixos longos.</td></tr>
+</table>
+
+<a name="messen"></a>
+<h2>3 Selecionar e medir</h2>
+<table>
+<tr><th>Ação</th><th>Resultado</th></tr>
+<tr><td>Clique numa face ou aresta</td><td>fica vermelha; informações à direita em <b>Seleção / Medição</b>: tipo, Ø, raio, ângulo do cone … Clicar de novo = desmarcar.</td></tr>
+<tr><td><kbd>Ctrl</kbd> + clique</td><td>selecionar vários elementos</td></tr>
+<tr><td><kbd>Shift</kbd> + clique</td><td>selecionar qualquer ponto na face</td></tr>
+<tr><td>Dois elementos selecionados</td><td><b>medição</b> automática: distância, espessura de parede, distância entre eixos, ângulo, dX/dY/dZ no ponto zero</td></tr>
+<tr><td><kbd>Alt</kbd> + arrastar um retângulo</td><td>selecionar vários elementos de uma vez</td></tr>
+</table>
+<div class="tipp"><b>Dica:</b> uma face que não dá para clicar porque está escondida: ligar <b>Corte</b> ou <b>Transparente</b>,
+ou clicar nela na lista à esquerda em <b>Faces</b>.</div>
+
+<a name="nullpunkt"></a>
+<h2>4 Ponto zero e coordenadas no torno</h2>
+<p class="bild"><img src="bilder/d_koordinaten.png" width="820"></p>
+<p>Ao abrir, o visualizador define automaticamente o ponto zero para o torno: <b>Z</b> fica no eixo longitudinal,
+<b>X</b> aponta para fora e é indicado como <b>diâmetro</b>. <b>C0°</b> é a direção de +X.</p>
+<table>
+<tr><th>Eu quero …</th><th>Como</th></tr>
+<tr><td>colocar Z0 em outra face plana</td><td>clicar na face → aba <b>Ponto zero</b> → <b>Ponto zero a partir da seleção</b></td></tr>
+<tr><td>ponto zero no centro do círculo de furação, centro do círculo, ponto …</td><td>selecionar os elementos adequados → <b>Ponto zero a partir da seleção</b> (os exemplos estão na aba)</td></tr>
+<tr><td>colocar C0° num furo específico</td><td>clicar no furo → aba Ponto zero ou clique direito → <b>Colocar C0° na seleção</b></td></tr>
+<tr><td>girar C0°</td><td><b>Girar C0° em 180°</b> ou <b>Girar C0° por um ângulo …</b></td></tr>
+<tr><td>inverter Z / deslocar o ponto zero</td><td><b>Inverter Z</b> / <b>Deslocar …</b></td></tr>
+<tr><td>voltar ao padrão</td><td>em cima na aba <b>↺ Redefinir todos os valores do ponto zero</b> – como logo após abrir (Z = comprimento, X = Ø, C0°). Mesmo efeito: <b>Torno (Z = comprimento)</b></td></tr>
+</table>
+<div class="achtung"><b>Sinais:</b> no visualizador Z aponta de Z0 para dentro da peça (positivo). Se na sua máquina o material está na faixa negativa,
+Z 4,699 vira Z−4,699 na máquina. O mesmo vale para o sentido de B e C – verificar uma vez na máquina.</div>
+
+<a name="massliste"></a>
+<h2>5 Peça torneada: lista de cotas</h2>
+<p>À direita <b>Peça torneada → Lista de cotas</b>: todos os diâmetros, faces planas, chanfros, cones e raios com posição Z – ordenados, filtráveis
+(“Mostrar”) e podem ser salvos como CSV. Clicar na linha = a face é mostrada na vista.</p>
+<p class="bild"><img src="bilder/d_massliste.png" width="760"></p>
+<p><b>da esquerda / da direita</b> = distância da face frontal no menor ou maior Z – como normalmente está cotado no desenho.</p>
+
+<a name="kontur"></a>
+<h2>6 Peça torneada: contorno, DXF e código G</h2>
+<p class="bild"><img src="bilder/kontur.png" width="820"></p>
+<p><b>Peça torneada → Contorno</b> mostra o contorno externo ou interno como lista de elementos: ponto final Z e X, nos raios R, centro e
+sentido (G2/G3). “na vista” desenha o contorno na vista 3D, “inverter” muda a direção.</p>
+<table>
+<tr><th>Configuração</th><th>Significado</th></tr>
+<tr><td>Comando</td><td>ISO/DIN (Fanuc, Mazak EIA, DMG MORI, DIN PLUS – arco com R) ou Siemens 840D (CR=)</td></tr>
+<tr><td>X como raio</td><td>para comandos que programam X como raio</td></tr>
+<tr><td>Ferramenta à frente do centro de giro</td><td>troca G2/G3 (p. ex. barramento plano, torre na frente)</td></tr>
+<tr><td>Salvar como CSV / DXF / código G</td><td>lista de pontos, desenho (camadas AUSSEN, INNEN, ACHSE) ou programa de contorno (só geometria, sem tecnologia)</td></tr>
+</table>
+<div class="achtung">O código G gerado é só contorno (G0/G1/G2/G3) – ferramenta, rotação, avanço e compensação do raio de ponta
+você acrescenta. Antes da primeira execução, sempre verificar na simulação.</div>
+
+<a name="radius"></a>
+<h2>7 Raios, cones e canto vivo</h2>
+<h3>Centro do raio</h3>
+<p class="bild"><img src="bilder/d_radius.png" width="720"></p>
+<p>Clicar num raio: na peça aparecem <b>R</b>, o centro <b>M</b> com <b>Z</b> e <b>X (Ø)</b>, início e fim do arco.
+<b>Canto vivo:</b> clicar no raio ou chanfro → clique direito → <b>Excluir raio/chanfro (canto vivo)</b>. O visualizador mostra o canto
+teórico com Z e Ø exatos (p. ex. para cotar sem raio). <b>Restaurar raios/chanfros</b> (clique direito) os traz de volta.</p>
+<h3>Cones normalizados</h3>
+<p class="bild"><img src="bilder/d_kegel.png" width="760"></p>
+<p>Nos cones, a lista de cotas e o contorno (coluna Info) mostram: semiângulo α/2, ângulo do cone α, <b>D</b>, <b>d</b>, <b>L</b> e, em
+cones esbeltos, a razão <b>1:x</b>. Se o cone corresponde a uma norma, ela é indicada: cone Morse CM0–CM6, cone
+métrico 1:20, cone 7:24 (SK/ISO/BT), HSK 1:10, pino cônico 1:50, 1:30, 1:16, 1:5, 1:3.</p>
+
+<a name="einstich"></a>
+<h2>8 Canais e alívios</h2>
+<p class="bild"><img src="bilder/d_einstich.png" width="800"></p>
+<p><b>Peça torneada → Canais</b> lista cada rebaixo do contorno: Z de/até, <b>largura</b>, <b>profundidade</b>, em qual Ø,
+Ø do fundo e raios no fundo. <b>Canal</b> = entre dois pontos de mesma altura; <b>alívio</b> = diretamente no ressalto.
+Se um alívio tem raio de fundo e flanco de 15°, aparece “semelhante a DIN 509 forma E/F” – compare as medidas com a norma.
+Canais internos também são encontrados.</p>
+<p class="bild"><img src="bilder/einstiche.png" width="820"></p>
+
+<a name="bohrungen"></a>
+<h2>9 Furos, escareado e ponta da broca</h2>
+<p>À direita em <b>Furos</b> cada furo aparece com todos os valores. Clicar na linha = mostrar o furo na vista.</p>
+<table>
+<tr><th>Coluna</th><th>Significado</th></tr>
+<tr><td>Ø, rosca, prof. rosca, prof. pré-furo</td><td>diâmetro ou rosca com profundidade da rosca e do pré-furo</td></tr>
+<tr><td>X, Y, Z / I, J, K</td><td>ponto de entrada e direção de furação no ponto zero (cartesianas)</td></tr>
+<tr><td>Profundidade, tipo</td><td>profundidade a partir da entrada, furo passante ou cego</td></tr>
+<tr><td>Ângulo°, dist. centro</td><td>posição na circunferência e raio do círculo de furação</td></tr>
+<tr><td><b>Máq. X Ø, Máq. Y, Máq. Z, C°, B° de cima, B° em relação ao eixo, ângulo de entrada°, profundidade até X0</b></td><td>valores para o centro de torneamento-fresamento: posicionar e furar assim (ver capítulos 10 e 11)</td></tr>
+<tr><td><b>Escareado/degrau</b></td><td>Ø do escareado, ângulo e profundidade – ou um degrau (escareado cilíndrico)</td></tr>
+<tr><td><b>Ponta</b></td><td>ângulo e comprimento da ponta da broca (p. ex. 118° L 1,502), senão “passante” ou “raso”</td></tr>
+<tr><td><b>Profundidade Ø total</b></td><td>até onde vai o diâmetro total (profundidade total sem a ponta)</td></tr>
+</table>
+<p class="bild"><img src="bilder/d_senkung.png" width="720"></p>
+<p class="bild"><img src="bilder/bohrungen.png" width="820"></p>
+
+<a name="eintritt"></a>
+<h2>10 Ponto de entrada de furos inclinados e radiais (ponto vermelho)</h2>
+<p>Em cada furo que não está na direção longitudinal há um <b>ponto vermelho</b> exatamente onde o <b>eixo do furo</b> encontra a
+<b>superfície</b> – mesmo que a face seja inclinada (cone), curva (superfície cilíndrica, raio) ou plana. É o ponto que a
+máquina precisa como início do furo.</p>
+<p class="bild"><img src="bilder/d_eintritt.png" width="820"></p>
+<p><b>Como:</b> anotações ligadas (<kbd>O</kbd>), transparente desligado, girar para olhar dentro do furo e <b>clicar no ponto
+vermelho</b>. No ponto aparecem:</p>
+<table>
+<tr><td><b>X</b></td><td>valor de diâmetro do ponto de entrada</td></tr>
+<tr><td><b>Y</b></td><td>só em furos fora do centro: deslocamento em relação ao centro</td></tr>
+<tr><td><b>Z</b></td><td>posição no eixo longitudinal a partir de Z0</td></tr>
+<tr><td><b>C</b></td><td>ângulo na circunferência (a ferramenta vem desta direção)</td></tr>
+<tr><td><b>B</b></td><td>inclinação do furo, de duas formas: <b>de cima</b> (broca vertical de cima = 0°, como o eixo B do centro de torneamento-fresamento) e <b>em relação ao eixo longitudinal</b> (radial = 90°). Juntos dão 90°. Exemplo: furo perpendicular a um flanco de 30° = B 30° de cima = 60° em relação ao eixo.</td></tr>
+<tr><td><b>Ângulo de entrada</b></td><td>ângulo em que a broca encontra a face (90° = perpendicular). Se for diferente, a broca entra inclinada – fazer antes um centro ou fresar uma pequena face.</td></tr>
+<tr><td><b>Profundidade até X0</b></td><td>quanto (ao longo do eixo do furo) a <b>ponta da broca</b> deve furar a partir do ponto vermelho para chegar exatamente ao centro X0 – não mais. No pino indexador: 5,6 / sen 45° = 7,920. Se o seu ciclo conta até a aresta cortante total, some o comprimento da ponta (linha de status, broca 118° Ø3: +0,901).</td></tr>
+</table>
+<p>Além disso, o visualizador desenha o <b>eixo do furo (azul)</b> e a <b>linha do flanco da face (laranja)</b> – elas se cruzam
+visivelmente no ponto vermelho. Na linha de status embaixo aparecem também direção da ferramenta e profundidade de furação.</p>
+<p class="bild"><img src="bilder/eintritt.png" width="820"></p>
+<div class="tipp"><b>Dica:</b> os mesmos valores estão na tabela de furos, sem clicar (Máq. X Ø, Y, Z, C°, B°).</div>
+
+<a name="ausmittig"></a>
+<h2>11 Furos fora do centro (deslocamento Y)</h2>
+<p class="bild"><img src="bilder/d_ausmittig.png" width="600"></p>
+<p>Se um furo não passa pelo centro da peça, a máquina precisa do <b>eixo Y</b>. O visualizador gira C para que a
+ferramenta venha “de cima” e indica <b>X (Ø)</b>, <b>deslocamento Y</b>, <b>Z</b>, <b>C</b> e <b>B</b>. O padrão de furos também mostra
+o deslocamento (p. ex. “180° Ø6 Y 8”).</p>
+
+<a name="bohrbild"></a>
+<h2>12 Padrão de furos (círculo de furação, divisão, ângulo C)</h2>
+<p class="bild"><img src="bilder/d_bohrbild.png" width="460"> <img src="bilder/bohrbild.png" width="430"></p>
+<p>Botão <b>Padrão de furos</b> (<kbd>Ctrl</kbd>+<kbd>B</kbd>): círculos de furação nas faces frontais com Ø, quantidade, divisão (“6× 60° divisão igual”)
+e ângulo de cada furo. Furos radiais e inclinados recebem uma etiqueta com ângulo, Ø, inclinação ∠ e, se houver, deslocamento Y.
+Os ângulos contam no sentido anti-horário na direção de vista atual, 0° = C0°.</p>
+
+<a name="gewinde"></a>
+<h2>13 Roscas</h2>
+<p class="bild"><img src="bilder/d_gewinde.png" width="680"></p>
+<p>As roscas estão no arquivo como “roscas cosméticas” do CAD. O visualizador as mostra à direita em <b>Rosca</b> e na
+tabela de furos: designação (p. ex. M6×1), <b>profundidade da rosca</b>, Ø do pré-furo, <b>profundidade do pré-furo</b>, passo. Com
+<b>Roscas coloridas</b> a área com rosca fica verde na peça – melhor ver em <b>corte</b>.</p>
+
+<a name="fraesen"></a>
+<h2>14 Fresamento: rasgo, face de chave, rebaixo plano</h2>
+<p class="bild"><img src="bilder/d_fraesen.png" width="820"></p>
+<p><b>Peça torneada → Fresamento</b> encontra áreas fresadas na peça torneada:</p>
+<table>
+<tr><th>Tipo</th><th>Dados</th></tr>
+<tr><td><b>Rasgo</b> (fundo com duas paredes laterais)</td><td>largura, profundidade a partir do diâmetro externo (no centro do rasgo), em qual Ø, Z de/até, comprimento, posição C, extremidades redondas ou retas</td></tr>
+<tr><td><b>Face de chave</b> (duas faces opostas)</td><td>chave, profundidade a partir do Ø, Z de/até, comprimento, posição C das duas faces</td></tr>
+<tr><td><b>Rebaixo plano</b> (face única)</td><td>profundidade a partir do Ø, distância fundo ↔ centro, Z, comprimento, C</td></tr>
+</table>
+<p>C° é a direção da qual a ferramenta olha para o fundo. Clicar na linha = faces marcadas na vista.</p>
+<h3>Pontos e centros de círculos</h3>
+<p>O botão <b>“Pontos”</b> (tecla <kbd>U</kbd>) mostra ou oculta todos os pontos clicáveis – independente de
+“Anotações” (roscas). <b style="color:#b00020">Vermelho</b>: entrada de furo e contorno do rasgo P1 … ·
+<b style="color:#1a4fb8">Azul</b>: centros de círculos – os centros dos arcos dos rasgos (no fundo) e os centros dos
+círculos dos furos. Pontos ocultos não podem ser clicados; ao marcar o fundo do rasgo então não aparecem P1 … .</p>
+<p><b>Medir com centros:</b> clicar num ponto azul, adicionar com <b>Ctrl</b> a face frontal ou um segundo centro
+– à direita aparece a distância (ponto–plano ou ponto–ponto com dX/dY/dZ no ponto zero atual).
+Exemplo rasgo de chaveta 12×28 a partir de Z0: face ↔ 1º centro 12 mm, centro ↔ centro 16 mm.</p>
+
+<h3>Contorno de fresamento de um rasgo (coordenadas Z/Y)</h3>
+<p>Para programar o rasgo como contorno (p. ex. no plano ZY com compensação do raio da fresa) são necessários todos os pontos de transição
+entre retas e arcos. Há três caminhos:</p>
+<table>
+<tr><td><b>Clicar num ponto vermelho</b></td><td>Em cada transição reta ↔ arco há um ponto vermelho na aresta do rasgo (anotações ligadas). O clique mostra Z, Y, X Ø no fundo e na borda superior e C.</td></tr>
+<tr><td><b>Selecionar arestas ou faces do rasgo</b></td><td>p. ex. clicar nas arestas do rasgo com <kbd>Ctrl</kbd> – à direita em <b>Seleção / Medição</b> aparece o <b>contorno do rasgo</b> completo como lista, na vista a trajetória com P1, P2 …</td></tr>
+<tr><td><b>Peça torneada → Fresamento</b></td><td>clicar no rasgo na tabela de cima – embaixo está o contorno com todos os pontos, raios, centros e G2/G3, pode ser salvo como CSV.</td></tr>
+</table>
+<p>As coordenadas valem na posição <b>C</b> do rasgo: <b>Z</b> ao longo do eixo longitudinal, <b>Y</b> transversal, <b>X Ø</b> no fundo do rasgo
+(profundidade de usinagem) e na borda superior da superfície. O sentido é anti-horário olhando de +X – a ferramenta fica
+por dentro, à <b>esquerda</b> do contorno (G41). Com “Sentido horário (G42)” a direção se inverte. Os arcos têm R,
+centro (Z/Y) e G2/G3 – confira uma vez o sentido com a escolha de plano do seu comando (p. ex. G19).</p>
+<p class="bild"><img src="bilder/fraesen.png" width="820"></p>
+
+<h3>Bolsão anular na face frontal → subprograma DIN/ISO (hélice)</h3>
+<p>Para bolsões circulares na face frontal (fundo plano, parede externa – também inclinada –, por dentro um cubo) o visualizador cria
+uma <b>trajetória helicoidal</b>: C gira, Z penetra uniformemente ao mesmo tempo, inclinações são acompanhadas por X. Saída como um
+subprograma Mazak EIA: <b>G01 com U / W / H incrementais</b> (X como Ø, Z, C em graus), no final <b>M99</b>. Assim pode ser inserido
+num programa Mazatrol – mesmo sem a opção de movimentos simultâneos dos eixos na parte Mazatrol.</p>
+<p class="bild"><img src="bilder/d_ringtasche.png" width="760"></p>
+<p><b>Como:</b> clicar numa face do bolsão → <b>Peça torneada → Fresamento → “Bolsão anular na face frontal → subprograma DIN/ISO”</b>.
+Na janela informar Ø da fresa, avanço por volta, distância entre passes, passo angular, sobremetais, S e F → <b>Calcular trajetória + mostrar na vista</b>
+(laranja = hélice, azul = volta no fundo, cinza = no ar) → <b>Salvar como .EIA</b>.</p>
+<p class="bild"><img src="bilder/ringtasche_dialog.png" width="560"></p>
+<table>
+<tr><th>Configuração</th><th>Significado</th></tr>
+<tr><td>Estratégia “hélice até o fundo”</td><td>por passe uma hélice contínua de antes da abertura até o fundo, depois uma volta no fundo. Os passes ficam distribuídos entre cubo e parede externa – mais largos em cima, mais estreitos embaixo.</td></tr>
+<tr><td>Estratégia “em camadas”</td><td>uma volta de hélice por incremento, depois todos os passes como círculos nesta profundidade.</td></tr>
+<tr><td>Início em Ø</td><td>passe com o qual se começa (p. ex. Ø do pré-furo). Com a hélice o pré-furo normalmente não é mais necessário.</td></tr>
+<tr><td>W negativo</td><td>Z0 na face, material na faixa negativa (usual na Mazak). Desligar se +Z entra no material.</td></tr>
+<tr><td>Converter F por bloco</td><td>Muitos comandos contam graus como milímetros nos movimentos C – então a velocidade na fresa fica errada. Com a opção cada bloco recebe o F correto.</td></tr>
+<tr><td>Passo angular</td><td>rotação por bloco. Menor = mais suave, mas mais blocos (atenção à memória do comando). 2° ≈ 180 blocos por volta.</td></tr>
+</table>
+<p>O programa é <b>incremental</b> e termina de novo no ponto inicial (soma U = 0, W = 0). No cabeçalho está o ponto inicial como comentário
+(X Ø, Z, C0). Para testar, basta posicionar a fresa mais à frente no ar – toda a trajetória ocorre deslocada desta distância.</p>
+<div class="achtung">Somente a trajetória – sem verificação de colisão com fixação e porta-ferramenta, sem verificação dos dados de corte.
+Sempre simular primeiro, depois testar no ar com avanço reduzido.</div>
+
+<h3>Rasgo na superfície cilíndrica (rasgo helicoidal) → subprograma DIN/ISO</h3>
+<p>Para rasgos que correm na circunferência de um eixo – retos, depois enrolados, retos de novo (rasgo de came, rasgo helicoidal) –
+o visualizador extrai do modelo a <b>linha central do rasgo</b> e a gera como trajetória Z/C. O resultado parece um
+subprograma Mazak gerado por CAM: <b>G01, depois só blocos com W (Z) e H (C em graus) incrementais</b>, passos iguais,
+no final <b>M99</b>. Assim o rasgo roda também sem a opção de movimentos simultâneos na parte Mazatrol.</p>
+<p class="bild"><img src="bilder/wendelnut.png" width="380"></p>
+<p><b>Como:</b> clicar no <b>fundo do rasgo</b> – de preferência também as duas paredes com <b>Ctrl</b> (assim fica mais
+preciso) → <b>Peça torneada → Fresamento → “Rasgo na superfície cilíndrica (rasgo helicoidal) → subprograma DIN/ISO”</b>. A linha laranja na vista é o
+centro do rasgo encontrado, os pontos vermelhos são início e fim. → <b>Salvar como .EIA</b>.</p>
+<p class="bild"><img src="bilder/wendelnut_dialog.png" width="560"></p>
+<table>
+<tr><th>Configuração</th><th>Significado</th></tr>
+<tr><td>Ø da fresa</td><td>Vazio (= largura do rasgo): um passe no centro. Se a fresa é mais estreita que o rasgo, o programa primeiro fresa o centro e depois voltas ao redor do rasgo – com semicírculo nas duas extremidades – até limpar toda a largura; distância entre as voltas no máximo 90 % do Ø da fresa. Uma fresa mais larga que o rasgo é indicada em vermelho.</td></tr>
+<tr><td>Aproximar e afastar radialmente em X</td><td>Padrão: a fresa fica sobre o ponto inicial na distância de segurança acima da superfície, penetra radialmente com o avanço de penetração (<b>G01 U−…</b>) até a profundidade do fundo, fresa a trajetória e sai no final com <b>G00 U+…</b>. Sem a marcação o programa começa e termina na profundidade do fundo – então o programa que chama deve aproximar e afastar.</td></tr>
+<tr><td>Comprimento do passo na trajetória</td><td>comprimento de um bloco. É ajustado levemente para que todos os passos sejam iguais e o fim seja atingido exatamente. 0,2288 mm dá p. ex. cerca de 450 blocos com Ø40 e rasgo de 95 mm.</td></tr>
+<tr><td>Comprimento do passo medido no Ø</td><td>em qual diâmetro o passo é medido. O padrão é o Ø da superfície, como fazem os sistemas CAM. Para o fundo do rasgo, informar o Ø dele.</td></tr>
+<tr><td>W negativo</td><td>Z0 na face, negativo para dentro do material (usual na Mazak).</td></tr>
+<tr><td>Fresar a partir da outra extremidade</td><td>começa na outra extremidade do rasgo; W e H trocam de sinal.</td></tr>
+<tr><td>Inverter o sentido de rotação C</td><td>se a máquina conta C ao contrário do modelo: H recebe o sinal oposto.</td></tr>
+<tr><td>Z/C absoluto</td><td>em vez de W/H são gerados valores absolutos de Z e C.</td></tr>
+<tr><td>Linha central como CSV</td><td>todos os pontos (Z, C, X Ø) como tabela, p. ex. para conferir no Excel.</td></tr>
+</table>
+<p>No cabeçalho do programa estão como comentário o <b>ponto inicial</b> (X Ø no fundo do rasgo, Z, C), a largura do rasgo, o comprimento em Z e a
+rotação em C. Posicionar ali (fresa radial, ponta na profundidade do fundo) e chamar o subprograma. As somas de
+W e H fecham exatamente, mesmo com 6 casas decimais. A largura do rasgo é o Ø da fresa – o programa percorre só o centro.</p>
+<div class="achtung">Somente a trajetória do centro do rasgo – sem aproximação, penetração, incremento e verificação de colisão. Primeiro simular, depois
+testar no ar (fresa posicionada antes da face frontal) com avanço reduzido.</div>
+
+<h3>Chanfro em bolsão / rasgo (fresa cônica) → subprograma DIN/ISO</h3>
+<p>Funciona para bolsões redondos e furos assim como para <b>oblongos / rasgos longitudinais</b> e outros bolsões que entram na
+superfície cilíndrica por cima: a fresa percorre todo o contorno – arcos e retas. Basta clicar em <i>uma</i> face do
+rasgo (parede ou fundo) ou numa aresta da borda; as outras faces o visualizador encontra sozinho.</p>
+<p>Num bolsão redondo ou furo por cima na superfície cilíndrica a borda superior é curva: na direção axial fica no
+diâmetro total, nas laterais mais baixa. Se a fresa cônica percorre um círculo plano, o chanfro fica irregular – cheio na frente e atrás,
+quase nada nas laterais. O visualizador obtém do modelo a altura real da aresta em toda a volta e faz X acompanhar, de modo que
+o chanfro na parede tenha a mesma profundidade em todo lugar.</p>
+<p><b>Como:</b> clicar na parede, no fundo ou na borda superior do bolsão/rasgo → <b>Peça torneada → Fresamento → “Chanfro em bolsão / rasgo …”</b>.
+Informar largura do chanfro e fresa cônica (Ø, ângulo da ponta, Ø da ponta, comprimento livre) → <b>Calcular + verificar</b>.</p>
+<table>
+<tr><th>Eixos</th><th>Movimento</th></tr>
+<tr><td>C fixo – Y/Z</td><td>C fica na posição do bolsão, a fresa permanece paralela ao eixo do bolsão; círculo em Y/Z, X acompanha a aresta: <b>G01 X Y Z</b>.</td></tr>
+<tr><td>Y = 0 – C/Z</td><td>A placa gira, a fresa aponta sempre para o centro de giro e inclina contra a parede do bolsão (o ângulo aparece na janela). X é recalculado para que a profundidade do chanfro continue correta em todo lugar: <b>G01 X Z C</b>.</td></tr>
+</table>
+<p><b>Verificação de colisão:</b> cone e haste (como cilindro Ø D até o comprimento livre) são verificados em cada ponto da trajetória contra
+todas as outras faces da peça – p. ex. contra um colar ao lado ou o fundo do bolsão. Verde = folga em mm,
+vermelho = colisão com face, profundidade e posição; os pontos de contato aparecem em vermelho na vista. <b>Procurar a maior fresa</b>
+testa Ø menores e indica a maior que cabe. O <b>ponto de contato no cone</b> é escolhido automaticamente para que
+fique a maior folga (mais acima no cone = fresa mais perto do centro do bolsão, mas ponta mais baixa).</p>
+<p><b>Distância de segurança ponta ↔ fundo</b> (padrão 0,5 mm): a ponta da fresa fica sempre pelo menos esta distância acima do
+fundo do bolsão. Quanto mais raso o bolsão, mais abaixo no cone fica o ponto de contato – a fresa trabalha mais com
+a ponta. Se nem assim houver espaço, o visualizador avisa “Bolsão raso demais para esta fresa”. A janela mostra a
+distância real da ponta ao fundo.</p>
+<p><b>Largura do chanfro em cima:</b> a profundidade do chanfro vale na parede. Quão largo fica o chanfro em cima na superfície aparece como
+“Largura do chanfro em cima na superfície mín … máx” na janela – na superfície curva não é igual em todo lugar. Com
+<b>▶ Mostrar fresamento</b> o chanfro aparece em turquesa claro na aresta até onde a fresa já passou; assim se vê antes
+como a peça ficará no final.</p>
+<p><b>Aproximação e afastamento como no ciclo Mazak:</b> a fresa vai acima do <b>centro do bolsão</b> na distância de segurança,
+penetra ali em X até a profundidade (avanço de penetração) e chega ao contorno num <b>semicírculo tangencial</b> – entrando suavemente no
+material, sem marca na aresta. Depois do contorno (mais sobreposição) volta para dentro num semicírculo e sai em X.
+No oblongo o início fica no meio de um trecho reto. O raio do semicírculo está no cabeçalho do programa.</p>
+<div class="achtung">A verificação é só contra a peça, não contra placa, porta-ferramenta ou máquina.
+Verificar os sinais de C e Y na máquina – testar primeiro no ar.</div>
+
+<h3>▶ Mostrar fresamento (demonstração)</h3>
+<p>Uma fresa percorre a trajetória na vista e o material (bronze) desaparece pouco a pouco – bom para explicar e
+para verificar se a trajetória alcança tudo. A peça fica parada, a fresa se move ao redor.</p>
+<p class="bild"><img src="bilder/simulation.png" width="820"></p>
+<table>
+<tr><th>Elemento</th><th>Como iniciar</th><th>Qual trajetória</th></tr>
+<tr><td>Bolsão anular na face frontal</td><td>na janela “Bolsão anular …” em <b>▶ Mostrar fresamento</b></td><td>exatamente a trajetória do programa .EIA (hélice)</td></tr>
+<tr><td>Rasgo na superfície cilíndrica (helicoidal)</td><td>na janela “Rasgo na superfície cilíndrica …” em <b>▶ Mostrar fresamento</b></td><td>exatamente a trajetória do programa .EIA (centro do rasgo)</td></tr>
+<tr><td>Rasgo, face de chave, rebaixo plano</td><td>clicar no elemento (vista ou tabela) → <b>Peça torneada → Fresamento → “▶ Mostrar fresamento …”</b></td><td>trajetória de demonstração: em camadas ziguezague + contorno. Ø da fresa, incremento e distância entre passes ajustáveis.</td></tr>
+</table>
+<p><b>Estratégia:</b> <b>Espiral de dentro para fora</b> (padrão, recomendado) – penetração no meio com distância
+das paredes, depois para fora paralelo ao contorno; a última volta segue o contorno. <b>Espiral de fora para
+dentro</b> – primeira volta no contorno, depois para dentro. <b>Ziguezague + contorno</b> – passes de ida e volta, depois uma volta no
+contorno. A espiral normalmente precisa de cerca de metade do percurso.</p>
+<p><b>Desbaste e acabamento (rasgo, face de chave, rebaixo plano):</b> no desbaste informar o <b>sobremetal de acabamento parede</b> (por lado)
+e o <b>sobremetal de acabamento fundo</b>, p. ex. 0,1 / 0,1 – a fresa de desbaste fica a esta distância da parede e do fundo.
+Assim que o desbaste termina, o sobremetal restante aparece em <b style="color:#1f9a4a">verde</b>; pontos que
+a fresa de desbaste não alcançou sem querer, em <b style="color:#b00020">vermelho</b>. Com <b>“Acabamento com 2ª fresa”</b> vem depois a fresa de acabamento: primeiro o fundo na medida final
+uma vez (só até onde a volta na parede não o pega de qualquer forma – num rasgo estreito só a linha central), depois
+na vertical dentro do rasgo já aberto, até a parede, <b>uma volta na parede</b>, volta e sai. A parede numa só passada
+em toda a profundidade ou com incremento de acabamento próprio.
+Ao ligar são sugeridos 0,3 na parede e 0,2 no fundo. Em cima na janela aparece se está desbastando
+ou fazendo acabamento.</p>
+<p><b>Penetração:</b> fresas de topo que não cortam ao centro não devem penetrar na vertical no cheio. Por isso está ajustado
+<b>pendular</b>: a fresa penetra a partir da altura do material exatamente com o <b>ângulo de penetração</b> (padrão 3°)
+inclinada até a profundidade da camada. O comprimento de rampa necessário é incremento ÷ tan(ângulo) – com 1 mm e 3° cerca de 19 mm, com 3,6° cerca de
+16 mm – e aparece na janela. Na espiral de dentro, a rampa corre na linha central: num rasgo de chaveta de um
+centro ao outro. Se o trecho não basta, ela volta (pendular); numa volta fechada a rampa simplesmente continua
+em toda a volta. Com <b>Hélice</b> penetra em círculo – como no
+ciclo Mazak de fresamento tornado. Se na entrada não há espaço para o círculo, o visualizador procura o ponto mais próximo com
+espaço e depois vai na profundidade até o início da trajetória. Se o rasgo é estreito demais até para isso, penetra
+pendular neste ponto; isso aparece na janela. Escolher <b>vertical</b> só se a fresa corta ao centro.</p>
+<p><b>Fresa grande demais?</b> Se a fresa não cabe (p. ex. Ø8 num rasgo de 5 mm de largura), aparece uma
+mensagem vermelha com a maior fresa que ainda tem espaço. Se cabe mas não alcança todos os pontos (cantos ou
+estreitamentos menores que a fresa), após “Recalcular trajetória” aparece uma linha vermelha de <b>Atenção</b> com a área que
+fica. O sobremetal intencional não conta. Com <b>⏭ Fim</b> se veem os restos em bronze na vista.</p>
+<p>Na máquina os mesmos valores estão na unidade de fresamento Mazatrol: sobremetal embaixo e lateral na unidade,
+mais uma linha de ferramenta para desbaste e outra para acabamento com dados de corte próprios. A demonstração mostra só a sequência;
+rotação e avanço não importam.</p>
+<p>Botões: <b>▶ Iniciar / ⏸ Pausa</b>, <b>⟲ Novo</b> (material cheio de novo), <b>⏭ Fim</b> (tudo de uma vez), controle deslizante <b>Velocidade</b>.
+Embaixo aparece a porcentagem já removida. O que fica em bronze no final a fresa não alcança
+(p. ex. cantos em paredes inclinadas no bolsão anular).</p>
+<div class="achtung">Só uma demonstração – sem cálculo de remoção, forças de corte ou colisão com fixação e porta-ferramenta.
+Para rasgos e faces de chave não é gerado programa; ali a fresa penetra na vertical apenas para ilustrar.</div>
+
+<a name="werkzeug"></a>
+<h2>15 Ferramenta: qual pastilha serve?</h2>
+<p class="bild"><img src="bilder/d_werkzeug.png" width="820"></p>
+<p>Se o contorno desce na direção de avanço (cone, raio, ressalto), a pastilha precisa de folga suficiente atrás. Essa
+folga é o <b>ângulo de posição secundário κ' = 180° − κr − ε</b>. Ele deve ser maior que o ângulo de descida δ do contorno
+(o visualizador soma 2° de segurança).</p>
+<table>
+<tr><th>Pastilha</th><th>Ângulo de ponta ε</th><th>Ângulo de posição κr</th><th>κ' (inclinação máxima permitida)</th></tr>
+<tr><td>CNMG</td><td>80°</td><td>95°</td><td>5°</td></tr>
+<tr><td>TNMG</td><td>60°</td><td>93°</td><td>27°</td></tr>
+<tr><td>DNMG</td><td>55°</td><td>93°</td><td>32°</td></tr>
+<tr><td>VBMT</td><td>35°</td><td>93°</td><td>52°</td></tr>
+<tr><td>VBMT</td><td>35°</td><td>72,5°</td><td>72,5°</td></tr>
+</table>
+<p><b>Peça torneada → Ferramenta</b>: em cima escolher contorno externo/interno, direção de avanço e a sua pastilha. A tabela mostra para cada
+elemento quão íngreme ele desce em −Z e +Z e qual pastilha é necessária no mínimo. <b>Vermelho</b> = inalcançável com a sua pastilha.
+O botão <b>Mostrar pontos inalcançáveis</b> marca essas faces na vista. Embaixo estão também o maior
+<b>raio de ponta</b> permitido (por causa dos raios côncavos) e a maior <b>largura de canal</b>.</p>
+<p class="bild"><img src="bilder/werkzeug.png" width="820"></p>
+<div class="tipp"><b>90°</b> significa face plana ou ressalto: nesta direção nenhuma pastilha de torneamento longitudinal alcança – tornear da
+direção oposta, facear ou usar ferramenta de canal.</div>
+
+<a name="fragen"></a>
+<h2>16 Perguntas frequentes</h2>
+<table>
+<tr><th>Pergunta</th><th>Resposta</th></tr>
+<tr><td>Não vejo o ponto vermelho.</td><td>Ligar as anotações (<kbd>O</kbd>). Verificar se a versão mais nova está rodando (barra de título). Em furos escondidos, girar a peça.</td></tr>
+<tr><td>Não consigo clicar no ponto vermelho.</td><td>Desligar transparente (<kbd>G</kbd>) – na vista de vidro sempre são selecionadas faces.</td></tr>
+<tr><td>O valor tem o sinal errado.</td><td>O visualizador conta Z positivo para dentro da peça. Na máquina Z (e B) podem ser negativos.</td></tr>
+<tr><td>As tabelas da peça torneada estão vazias.</td><td>O Z do ponto zero não está no eixo longitudinal: aba Ponto zero → <b>Torno (Z = comprimento)</b>.</td></tr>
+<tr><td>Quão precisos são os valores?</td><td>Diâmetros, raios, ângulos e posições são calculados a partir da geometria CAD exata, não da imagem da tela.</td></tr>
+<tr><td>Com <kbd>Print</kbd> abre a Ferramenta de Captura do Windows em vez do visualizador.</td><td>O Windows 11 usa a tecla: Configurações → Acessibilidade → Teclado → desligar “Usar a tecla Print Screen para abrir a captura de tela”. Ou dar outra tecla ao “Recorte de tela” em Propriedades / Ajuda → Atribuição de teclas.</td></tr>
+<tr><td>Qual versão está rodando?</td><td>Botão <b>i</b> em cima à direita ou barra de título.</td></tr>
+<tr><td>Como troco o idioma?</td><td>Botão com a bandeira em cima à direita → escolher o idioma → reiniciar. Corrigir textos ou criar um novo idioma: no mesmo menu <b>Editar idiomas …</b></td></tr>
+</table>
+
+<a name="tasten"></a>
+<h2>17 Todas as teclas</h2>
+<p>Cada tecla pode ser alterada em <b>Propriedades / Ajuda → Atribuição de teclas</b>.</p>
+<!--TASTEN-->
+
+<p class="unter" style="margin-top:24px">3D Viewer · © 2026 Christian Diezinger · github.com/Rabenstaub · Licença MIT</p>
+</body>
+</html>
